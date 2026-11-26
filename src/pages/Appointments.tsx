@@ -21,6 +21,7 @@ const STATUS_FILTERS: { value: AppointmentStatus | 'ALL'; label: string }[] = [
 
 export default function Appointments() {
   const { toast } = useToast()
+  const { isAdmin } = useAuth()
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Appointment | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -105,7 +106,7 @@ export default function Appointments() {
       <PageHeader
         title="Turnos"
         subtitle="Administrá los turnos de la peluquería"
-        actions={<Button onClick={() => setCreateOpen(true)}>+ Nuevo turno</Button>}
+        actions={isAdmin ? <Button onClick={() => setCreateOpen(true)}>+ Nuevo turno</Button> : undefined}
       />
 
       {/* Filtros */}
@@ -166,21 +167,23 @@ export default function Appointments() {
             }}
             className="w-44"
           />
-          <Select
-            value={employeeId}
-            onChange={(e) => {
-              setEmployeeId(e.target.value)
-              setPage(1)
-            }}
-            className="w-48"
-          >
-            <option value="">Todos los empleados</option>
-            {(employees.data ?? []).map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.name}
-              </option>
-            ))}
-          </Select>
+          {isAdmin && (
+            <Select
+              value={employeeId}
+              onChange={(e) => {
+                setEmployeeId(e.target.value)
+                setPage(1)
+              }}
+              className="w-48"
+            >
+              <option value="">Todos los empleados</option>
+              {(employees.data ?? []).map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name}
+                </option>
+              ))}
+            </Select>
+          )}
           <Select
             value={serviceFilter}
             onChange={(e) => {
@@ -250,11 +253,11 @@ export default function Appointments() {
               >
                 Ver todos los días
               </Button>
-            ) : (
+            ) : isAdmin ? (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
                 + Nuevo turno
               </Button>
-            )
+            ) : undefined
           }
         />
       ) : (
@@ -303,13 +306,15 @@ export default function Appointments() {
                       <option key={s} value={s}>{STATUS_LABEL[s]}</option>
                     ))}
                   </Select>
-                  <button
-                    onClick={() => setDeleteTarget(a)}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-rose-950/50 hover:text-rose-400"
-                    title="Eliminar"
-                  >
-                    🗑
-                  </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => setDeleteTarget(a)}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-rose-950/50 hover:text-rose-400"
+                      title="Eliminar"
+                    >
+                      🗑
+                    </button>
+                  )}
                 </div>
               </Card>
             ))}

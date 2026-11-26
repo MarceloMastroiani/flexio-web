@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
 
 const NAV = [
   { to: '/admin', label: 'Inicio', icon: '🏠', end: true },
   { to: '/admin/turnos', label: 'Turnos', icon: '📅', admin: false },
-  { to: '/admin/servicios', label: 'Servicios', icon: '✂️', admin: false },
-  { to: '/admin/clientes', label: 'Clientes', icon: '👥', admin: false },
-  { to: '/admin/empleados', label: 'Empleados', icon: '💇', admin: false },
+  { to: '/admin/servicios', label: 'Servicios', icon: '✂️', admin: true },
+  { to: '/admin/clientes', label: 'Clientes', icon: '👥', admin: true },
+  { to: '/admin/empleados', label: 'Empleados', icon: '💇', admin: true },
   { to: '/admin/caja', label: 'Caja', icon: '💰', admin: true },
   { to: '/admin/usuarios', label: 'Usuarios', icon: '🔐', admin: true },
   { to: '/admin/reportes', label: 'Reportes', icon: '📊', admin: true },
@@ -70,6 +70,12 @@ export function Layout() {
               <p className="text-[11px] text-gray-500">{user?.role === 'ADMIN' ? 'Administrador' : 'Staff'}</p>
             </div>
           </div>
+          <Link
+            to="/admin/cambiar-password"
+            className="mb-2 block w-full rounded-lg border border-surface-3 py-2 text-center text-xs font-medium text-gray-400 transition-colors hover:bg-surface-2 hover:text-white"
+          >
+            Cambiar contraseña
+          </Link>
           <button
             onClick={logout}
             className="w-full rounded-lg border border-surface-3 py-2 text-xs font-medium text-gray-400 transition-colors hover:bg-surface-2 hover:text-white"

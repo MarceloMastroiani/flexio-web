@@ -14,6 +14,7 @@ import Users from './pages/Users'
 import Reports from './pages/Reports'
 import Booking from './pages/Booking'
 import ManageBooking from './pages/ManageBooking'
+import ChangePassword from './pages/ChangePassword'
 
 export default function App() {
   return (
@@ -30,6 +31,14 @@ export default function App() {
             <Route path="/admin/login" element={<Login />} />
             <Route path="/login" element={<Navigate to="/admin/login" replace />} />
             <Route
+              path="/admin/cambiar-password"
+              element={
+                <ProtectedRoute allowPendingPasswordChange>
+                  <ChangePassword />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin"
               element={
                 <ProtectedRoute>
@@ -39,7 +48,14 @@ export default function App() {
             >
               <Route index element={<Dashboard />} />
               <Route path="turnos" element={<Appointments />} />
-              <Route path="servicios" element={<Services />} />
+              <Route
+                path="servicios"
+                element={
+                  <AdminRoute>
+                    <Services />
+                  </AdminRoute>
+                }
+              />
               <Route path="clientes" element={<Customers />} />
               <Route path="empleados" element={<Employees />} />
               <Route

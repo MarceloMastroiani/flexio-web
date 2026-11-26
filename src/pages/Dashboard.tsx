@@ -29,8 +29,11 @@ export default function Dashboard() {
     api.get<PagedAppointments>(`/appointments?from=${today}&to=${today}&pageSize=100&order=asc`),
   )
   const todayPayments = useData<Payment[]>(
-    () => api.get(`/cash/payments/day?date=${todayISO()}`),
-    [],
+    () =>
+      isAdmin
+        ? api.get<Payment[]>(`/cash/payments/day?date=${todayISO()}`)
+        : Promise.resolve([]),
+    [isAdmin],
   )
 
   const todayAppointments = useMemo(

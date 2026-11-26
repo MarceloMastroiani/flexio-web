@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
-import type { DayAvailability, Employee, User } from '../types'
+import type { DayAvailability, Employee } from '../types'
 import { Button } from '../components/ui/Button'
-import { Field, Input, Select } from '../components/ui/Input'
+import { Field, Input } from '../components/ui/Input'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
 import { Modal } from '../components/ui/Modal'
 
@@ -45,29 +45,36 @@ function toDto(form: AvailForm): DayAvailability {
   return out
 }
 
+type CreatedCredentials = { email: string; password: string }
+type CreatedEmployee = Employee & { temporaryPassword?: string }
+
 export default function Employees() {
   const { toast } = useToast()
   const employees = useData(() => api.get<Employee[]>('/employees'))
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Employee | null>(null)
   const [name, setName] = useState('')
-  const [userId, setUserId] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [avail, setAvail] = useState<AvailForm>(emptyAvail())
   const [slotMinutes, setSlotMinutes] = useState('30')
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [credentials, setCredentials] = useState<CreatedCredentials | null>(null)
 
   function openCreate() {
     setName('')
-    setUserId('')
+    setEmail('')
+    setPassword('')
     setAvail(emptyAvail())
     setSlotMinutes('30')
     setCreating(true)
   }
   function openEdit(e: Employee) {
     setName(e.name)
-    setUserId(e.userId ?? '')
+    setEmail(e.email ?? '')
+    setPassword('')
     setAvail(toForm(e.availability))
     setSlotMinutes(String(e.slotMinutes ?? 30))
     setEditing(e)
@@ -78,15 +85,29 @@ export default function Employees() {
     setSaving(true)
     try {
       if (editing) {
-        await api.patch(`/employees/${editing.id}`, { name: name.trim(), availability: toDto(avail), slotMinutes: Number(slotMinutes) })
+        await api.patch(`/employees/${editing.id}`, {
+          name: name.trim(),
+          availability: toDto(avail),
+          slotMinutes: Number(slotMinutes),
+        })
         toast('Empleado actualizado')
+        setEditing(null)
       } else {
-        if (!userId) return toast('Seleccioná el usuario vinculado', 'info')
-        await api.post(`/employees/${userId}`, { name: name.trim(), availability: toDto(avail), slotMinutes: Number(slotMinutes) })
+        const trimmedEmail = email.trim()
+        const res = await api.post<CreatedEmployee>('/employees', {
+          name: name.trim(),
+          email: trimmedEmail,
+          ...(password ? { password } : {}),
+          availability: toDto(avail),
+          slotMinutes: Number(slotMinutes),
+        })
+        setCredentials({
+          email: trimmedEmail,
+          password: res.temporaryPassword ?? password,
+        })
         toast('Empleado creado')
+        setCreating(false)
       }
-      setCreating(false)
-      setEditing(null)
       employees.reload()
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Error al guardar', 'error')
@@ -107,6 +128,17 @@ export default function Employees() {
       toast(err instanceof Error ? err.message : 'Error al eliminar', 'error')
     } finally {
       setDeleting(false)
+    }
+  }
+
+  async function copyCredentials() {
+    if (!credentials) return
+    const text = `Email: ${credentials.email}\nContraseña temporal: ${credentials.password}`
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('Credenciales copiadas')
+    } catch {
+      toast('No se pudieron copiar las credenciales', 'error')
     }
   }
 
@@ -139,6 +171,7 @@ export default function Employees() {
                     Turnos de {e.slotMinutes ?? 30} min ·{' '}
                     {totalRanges > 0 ? `${totalRanges} franjas semanales` : 'Sin disponibilidad'}
                   </p>
+                  {e.email && <p className="truncate text-[11px] text-gray-600">{e.email}</p>}
                 </div>
                 <div className="flex gap-1">
                   <button onClick={() => openEdit(e)} className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white" title="Editar">
@@ -160,8 +193,10 @@ export default function Employees() {
         isEditing={!!editing}
         name={name}
         setName={setName}
-        userId={userId}
-        setUserId={setUserId}
+        email={email}
+        setEmail={setEmail}
+        password={password}
+        setPassword={setPassword}
         slotMinutes={slotMinutes}
         setSlotMinutes={setSlotMinutes}
         avail={avail}
@@ -169,6 +204,31 @@ export default function Employees() {
         onSave={save}
         saving={saving}
       />
+
+      <Modal
+        open={!!credentials}
+        onClose={() => setCredentials(null)}
+        title="Credenciales del empleado"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCredentials(null)}>Listo</Button>
+            <Button onClick={copyCredentials}>Copiar</Button>
+          </>
+        }
+      >
+        <p className="mb-4 text-xs text-gray-500">
+          Compartí estos datos con el empleado. Al ingresar por primera vez, el sistema le pedirá
+          que cambie la contraseña temporal.
+        </p>
+        <div className="space-y-3">
+          <Field label="Email">
+            <Input readOnly value={credentials?.email ?? ''} />
+          </Field>
+          <Field label="Contraseña temporal">
+            <Input readOnly value={credentials?.password ?? ''} className="font-mono" />
+          </Field>
+        </div>
+      </Modal>
 
       <ConfirmDialog
         open={!!deleteTarget}
@@ -188,8 +248,10 @@ function EmployeeModal({
   isEditing,
   name,
   setName,
-  userId,
-  setUserId,
+  email,
+  setEmail,
+  password,
+  setPassword,
   slotMinutes,
   setSlotMinutes,
   avail,
@@ -202,8 +264,10 @@ function EmployeeModal({
   isEditing: boolean
   name: string
   setName: (v: string) => void
-  userId: string
-  setUserId: (v: string) => void
+  email: string
+  setEmail: (v: string) => void
+  password: string
+  setPassword: (v: string) => void
   slotMinutes: string
   setSlotMinutes: (v: string) => void
   avail: AvailForm
@@ -211,8 +275,8 @@ function EmployeeModal({
   onSave: (e: FormEvent) => void
   saving: boolean
 }) {
-  const users = useData(() => api.get<User[]>('/auth'))
-  const showUserPicker = !isEditing
+  const passwordInvalid = !isEditing && password.length > 0 && password.length < 8
+  const canSave = Boolean(name.trim()) && (isEditing || Boolean(email.trim())) && !passwordInvalid
 
   function addRange(day: keyof DayAvailability) {
     setAvail({ ...avail, [day]: [...(avail[day] ?? []), { start: '09:00', end: '18:00' }] })
@@ -234,7 +298,7 @@ function EmployeeModal({
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button onClick={onSave} loading={saving} disabled={!name.trim()}>Guardar</Button>
+          <Button onClick={onSave} loading={saving} disabled={!canSave}>Guardar</Button>
         </>
       }
     >
@@ -243,29 +307,36 @@ function EmployeeModal({
           <Field label="Nombre" required>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del empleado" required />
           </Field>
-          {showUserPicker ? (
-            <Field label="Usuario vinculado" required hint="El email se toma del usuario.">
-              <Select value={userId} onChange={(e) => setUserId(e.target.value)}>
-                <option value="">Seleccionar usuario…</option>
-                {(users.data ?? []).map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.email}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : (
-            <Field label="Duración del turno (min)" required hint="Cuánto dura cada turno por defecto.">
-              <Input type="number" min={5} max={480} step={5} value={slotMinutes} onChange={(e) => setSlotMinutes(e.target.value)} required />
-            </Field>
-          )}
+          <Field label="Email" required={!isEditing} hint={isEditing ? 'El email se cambia desde Usuarios.' : 'Será su usuario de acceso.'}>
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="empleado@mail.com"
+              disabled={isEditing}
+              required={!isEditing}
+            />
+          </Field>
         </div>
 
-        {showUserPicker && (
-          <Field label="Duración del turno (min)" required hint="Cuánto dura cada turno por defecto.">
-            <Input type="number" min={5} max={480} step={5} value={slotMinutes} onChange={(e) => setSlotMinutes(e.target.value)} required />
+        {!isEditing && (
+          <Field
+            label="Contraseña temporal"
+            hint="Mínimo 8 caracteres. Si la dejás vacía, se genera automáticamente y se muestra al crear."
+          >
+            <Input
+              type="text"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Ej. temporal123"
+            />
           </Field>
         )}
+
+        <Field label="Duración del turno (min)" required hint="Cuánto dura cada turno por defecto.">
+          <Input type="number" min={5} max={480} step={5} value={slotMinutes} onChange={(e) => setSlotMinutes(e.target.value)} required />
+        </Field>
 
         <div>
           <p className="mb-2 text-xs font-medium text-gray-400">Disponibilidad semanal</p>

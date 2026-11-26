@@ -5,8 +5,8 @@ export type PaymentMethod = 'CASH' | 'TRANSFER' | 'CARD' | 'MERCADOPAGO'
 export interface User {
   id: string
   email: string
-  password?: string
   role: Role
+  mustChangePassword: boolean
   createdAt: string
 }
 
@@ -94,6 +94,8 @@ export interface AuthUser {
   userId: string
   email: string
   role: Role
+  mustChangePassword: boolean
+  employeeId: string | null
 }
 
 // ── Reportes ────────────────────────────────────────────────────────────────

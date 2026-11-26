@@ -9,6 +9,7 @@ interface AuthContextValue {
   token: string | null
   loading: boolean
   login: (email: string, password: string) => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   logout: () => void
   isAdmin: boolean
 }
@@ -21,7 +22,13 @@ function parsePayload(token: string): AuthUser | null {
     const json = atob(base64.replace(/-/g, '+').replace(/_/g, '/'))
     const payload = JSON.parse(json)
     if (!payload || typeof payload.sub !== 'string') return null
-    return { userId: payload.sub, email: payload.email ?? '', role: payload.role ?? 'STAFF' }
+    return {
+      userId: payload.sub,
+      email: payload.email ?? '',
+      role: payload.role ?? 'STAFF',
+      mustChangePassword: payload.mustChangePassword ?? false,
+      employeeId: payload.employeeId ?? null,
+    }
   } catch {
     return null
   }
@@ -45,6 +52,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null)
   }, [])
 
+  const persistToken = useCallback((accessToken: string) => {
+    localStorage.setItem(TOKEN_KEY, accessToken)
+    setAccessToken(accessToken)
+    setToken(accessToken)
+  }, [])
+
   useEffect(() => {
     setOnUnauthorized(logout)
     return () => setOnUnauthorized(null)
@@ -58,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         const profile = await api.get<AuthUser>('/auth/profile')
-        setUser({ ...profile, userId: profile.userId })
+        setUser(profile)
       } catch {
         logout()
       } finally {
@@ -68,14 +81,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refreshProfile()
   }, [token, logout])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api.post<{ access_token: string }>('/auth/login', { email, password }, false)
-    localStorage.setItem(TOKEN_KEY, res.access_token)
-    setAccessToken(res.access_token)
-    setToken(res.access_token)
-    const profile = await api.get<AuthUser>('/auth/profile')
-    setUser({ ...profile, userId: profile.userId })
-  }, [])
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const res = await api.post<{ access_token: string }>('/auth/login', { email, password }, false)
+      persistToken(res.access_token)
+      const profile = await api.get<AuthUser>('/auth/profile')
+      setUser(profile)
+    },
+    [persistToken],
+  )
+
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const res = await api.patch<{ access_token: string }>('/auth/me/password', {
+        currentPassword,
+        newPassword,
+      })
+      // Token nuevo con mustChangePassword=false.
+      persistToken(res.access_token)
+      const profile = await api.get<AuthUser>('/auth/profile')
+      setUser(profile)
+    },
+    [persistToken],
+  )
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -83,10 +111,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       token,
       loading,
       login,
+      changePassword,
       logout,
       isAdmin: user?.role === 'ADMIN',
     }),
-    [user, token, loading, login, logout],
+    [user, token, loading, login, changePassword, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
