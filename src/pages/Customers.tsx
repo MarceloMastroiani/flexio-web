@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Field, Input } from '../components/ui/Input'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
 import { Modal } from '../components/ui/Modal'
+import { WhatsAppButton } from '../components/ui/WhatsAppButton'
 import { formatDateShort, initials } from '../lib/format'
 
 const emptyForm = { name: '', phone: '', email: '' }
@@ -119,6 +120,11 @@ export default function Customers() {
                 </p>
               </div>
               <div className="flex gap-1">
+                <WhatsAppButton
+                  phone={c.phone}
+                  message={`Hola ${c.name}, te escribo de la peluquería.`}
+                  compact
+                />
                 <button onClick={() => openEdit(c)} className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white" title="Editar">
                   ✏️
                 </button>

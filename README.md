@@ -81,6 +81,7 @@ La gestión pública (`/mi-turno`) consulta los próximos turnos por teléfono y
 
 ## Notas
 
+- **Contacto por WhatsApp:** en Turnos y Clientes hay un botón que abre `wa.me` con el número del cliente y un mensaje precargado (editable antes de enviar). Es un enlace click-to-chat: no usa la API de WhatsApp ni guarda historial. Si el cliente no tiene teléfono o el número no se puede normalizar, el botón queda deshabilitado. La normalización soporta formatos argentinos comunes (`+54 9 11...`, `011 15...`, `11...`) y números internacionales con `+`.
 - La reserva pública **no requiere login** ni elegir servicio (el servicio se asigna después desde el panel).
 - Los endpoints de administración requieren el rol `ADMIN` (Caja, Usuarios, Reportes, Empleados, Servicios, Clientes); Turnos está disponible para `ADMIN` y `STAFF` con scoping por empleado.
 - El frontend muestra los mensajes de error de la API; los límites de tasa (`429`) se presentan con un mensaje amigable.

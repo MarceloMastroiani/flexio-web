@@ -26,11 +26,11 @@
   --color-accent-sky: #38bdf8;
 }
 
-html,
+/*html,
 body,
 #root {
   height: 100%;
-}
+}*/
 
 body {
   margin: 0;

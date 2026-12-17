@@ -40,7 +40,7 @@ export function Layout() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="space-y-1 overflow-y-auto px-3 py-4">
           {items.map((n) => (
             <NavLink
               key={n.to}
@@ -60,7 +60,7 @@ export function Layout() {
           ))}
         </nav>
 
-        <div className="border-t border-surface-3 p-4">
+        <div className="border-t border-surface-3 p-4 sticky top-5/6">
           <div className="mb-3 flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-3 text-sm font-semibold text-brand-300">
               {(user?.email ?? '?')[0]?.toUpperCase()}

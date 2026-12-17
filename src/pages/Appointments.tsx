@@ -16,9 +16,10 @@ import type {
 import { Button } from '../components/ui/Button'
 import { Field, Input, Select } from '../components/ui/Input'
 import { Badge, statusTone } from '../components/ui/Badge'
+import { WhatsAppButton } from '../components/ui/WhatsAppButton'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
 import { Modal } from '../components/ui/Modal'
-import { formatDateShort, formatMoney, formatTime, todayISO, STATUS_LABEL } from '../lib/format'
+import { formatDateLong, formatDateShort, formatMoney, formatTime, todayISO, STATUS_LABEL } from '../lib/format'
 import {
   MAX_APPOINTMENT_SLOTS,
   isExtendableStatus,
@@ -299,6 +300,10 @@ export default function Appointments() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
+                  <WhatsAppButton
+                    phone={a.customer.phone}
+                    message={`Hola ${a.customer.name}, te escribo de la peluquería por tu turno del ${formatDateLong(a.startsAt)} a las ${formatTime(a.startsAt)}.`}
+                  />
                   <button
                     onClick={() => setAssignTarget(a)}
                     disabled={a.status === 'CANCELLED'}
