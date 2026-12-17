@@ -334,8 +334,12 @@ function EmployeeModal({
           </Field>
         )}
 
-        <Field label="Duración del turno (min)" required hint="Cuánto dura cada turno por defecto.">
-          <Input type="number" min={5} max={480} step={5} value={slotMinutes} onChange={(e) => setSlotMinutes(e.target.value)} required />
+        <Field
+          label="Duración del turno (min)"
+          required
+          hint="Cuánto dura cada bloque por defecto. Un turno puede ocupar de 1 a 5 bloques y extenderse hasta 4 bloques extra."
+        >
+          <Input type="number" min={5} max={480} step={1} value={slotMinutes} onChange={(e) => setSlotMinutes(e.target.value)} required />
         </Field>
 
         <div>

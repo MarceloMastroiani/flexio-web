@@ -60,6 +60,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   if (!res.ok) {
+    if (res.status === 429) {
+      throw new ApiError(429, 'Demasiadas solicitudes. Esperá un momento e intentá de nuevo.')
+    }
     const message = extractError(body) ?? `Error ${res.status}`
     throw new ApiError(res.status, message)
   }

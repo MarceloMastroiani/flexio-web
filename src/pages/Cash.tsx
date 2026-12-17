@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
-import type { PagedAppointments, Payment, PaymentMethod } from '../types'
+import type { CashCloseSummary, PagedAppointments, Payment, PaymentMethod } from '../types'
 import { Button } from '../components/ui/Button'
 import { Field, Input, Select } from '../components/ui/Input'
 import { Badge, methodTone } from '../components/ui/Badge'
@@ -19,20 +19,17 @@ export default function Cash() {
   const [deleting, setDeleting] = useState(false)
 
   const payments = useData<Payment[]>(
-    () => api.get<Payment[]>(`/cash/payments/day?date=${date}`).catch(() => [] as Payment[]),
+    () => api.get<Payment[]>(`/cash/payments/day?date=${date}`),
     [date],
   )
-  const close = useData<Payment[]>(
-    () => api.get<Payment[]>(`/cash/payments/cash-close?date=${date}`).catch(() => [] as Payment[]),
+  const close = useData<CashCloseSummary>(
+    () => api.get<CashCloseSummary>(`/cash/payments/cash-close?date=${date}`),
     [date],
   )
 
-  const total = useMemo(() => (payments.data ?? []).reduce((acc, p) => acc + toMoneyNumber(p.amount), 0), [payments.data])
-  const byMethod = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const p of payments.data ?? []) map[p.method] = (map[p.method] ?? 0) + toMoneyNumber(p.amount)
-    return map
-  }, [payments.data])
+  const summary = close.data
+  const total = summary?.total ?? 0
+  const byMethod = summary?.byMethod
 
   async function remove() {
     if (!deleteTarget) return
@@ -66,22 +63,48 @@ export default function Cash() {
           <span className="text-xs text-gray-400">Total del día</span>
           <span className="text-lg font-bold text-emerald-300">{formatMoney(total)}</span>
         </Card>
+        <Card className="flex items-center gap-3 px-4 py-2.5">
+          <span className="text-xs text-gray-400">Cobros</span>
+          <span className="text-lg font-bold text-white">{summary?.paymentsCount ?? 0}</span>
+        </Card>
       </div>
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((m) => (
-          <Card key={m} className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-gray-400">{METHOD_LABEL[m]}</span>
-              <Badge tone={methodTone[m]}>{formatMoney(byMethod[m] ?? 0)}</Badge>
-            </div>
-            <p className="mt-1 text-xl font-bold text-white">{byMethod[m] ? formatMoney(byMethod[m]) : '—'}</p>
-          </Card>
-        ))}
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((m) => {
+          const value = byMethod?.[m] ?? 0
+          return (
+            <Card key={m} className="p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-gray-400">{METHOD_LABEL[m]}</span>
+                <Badge tone={methodTone[m]}>{formatMoney(value)}</Badge>
+              </div>
+              <p className="mt-1 text-xl font-bold text-white">{value ? formatMoney(value) : '—'}</p>
+            </Card>
+          )
+        })}
+      </div>
+
+      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <Card className="flex items-center justify-between gap-3 p-4">
+          <span className="text-xs text-gray-400">Servicio más cobrado</span>
+          <span className="text-sm font-semibold text-white">
+            {summary?.topService ? `${summary.topService.name} (${summary.topService.count})` : '—'}
+          </span>
+        </Card>
+        <Card className="flex items-center justify-between gap-3 p-4">
+          <span className="text-xs text-gray-400">Pagos sin servicio</span>
+          <span className="text-sm font-semibold text-white">{summary?.paymentsWithoutService ?? 0}</span>
+        </Card>
       </div>
 
       {payments.loading || close.loading ? (
         <Spinner label="Cargando pagos…" />
+      ) : payments.error || close.error ? (
+        <EmptyState
+          icon="⚠️"
+          title="No se pudo cargar la caja"
+          subtitle={payments.error ?? close.error ?? 'Intentá nuevamente.'}
+        />
       ) : (payments.data ?? []).length === 0 ? (
         <EmptyState icon="💰" title="Sin pagos registrados" subtitle="No hay pagos para esta fecha." action={<Button size="sm" onClick={() => setRegisterOpen(true)}>+ Registrar pago</Button>} />
       ) : (
@@ -150,7 +173,7 @@ export default function Cash() {
 function PaymentModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast()
   const appointments = useData(() =>
-    api.get<PagedAppointments>('/appointments?pageSize=100&order=desc', false),
+    api.get<PagedAppointments>('/appointments?pageSize=100&order=desc'),
   )
   const [appointmentId, setAppointmentId] = useState('')
   const [amount, setAmount] = useState('')
@@ -166,16 +189,48 @@ function PaymentModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     [appointments.data],
   )
 
+  const selectedAppointment = candidates.find((a) => a.id === appointmentId)
+  const hasFallback =
+    selectedAppointment?.priceAtTime !== null &&
+    selectedAppointment?.priceAtTime !== undefined &&
+    selectedAppointment?.priceAtTime !== ''
+  const fallbackAmount = hasFallback ? toMoneyNumber(selectedAppointment?.priceAtTime) : null
+  const canSubmit = Boolean(appointmentId) && (amount.trim() !== '' || hasFallback)
+
+  function pickAppointment(id: string) {
+    setAppointmentId(id)
+    const appointment = candidates.find((a) => a.id === id)
+    const price = appointment?.priceAtTime
+    if (price !== null && price !== undefined && price !== '') {
+      setAmount(String(toMoneyNumber(price)))
+    } else {
+      setAmount('')
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!appointmentId) return toast('Seleccioná el turno', 'info')
+    const trimmedAmount = amount.trim()
+    if (trimmedAmount === '' && !hasFallback) {
+      return toast('El turno no tiene servicio asignado. Ingresá el monto.', 'info')
+    }
+
+    const payload: Record<string, unknown> = {
+      method,
+      notes: notes.trim() || undefined,
+    }
+    if (trimmedAmount !== '') {
+      const numericAmount = Number(trimmedAmount)
+      if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+        return toast('Ingresá un monto mayor a 0', 'info')
+      }
+      payload.amount = numericAmount
+    }
+
     setSaving(true)
     try {
-      await api.post(`/cash/${appointmentId}`, {
-        amount: Number(amount),
-        method,
-        notes: notes.trim() || undefined,
-      })
+      await api.post(`/cash/${appointmentId}`, payload)
       toast('Pago registrado')
       onSaved()
     } catch (err) {
@@ -193,13 +248,13 @@ function PaymentModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button onClick={submit} loading={saving} disabled={!appointmentId || !amount}>Guardar</Button>
+          <Button onClick={submit} loading={saving} disabled={!canSubmit}>Guardar</Button>
         </>
       }
     >
       <form onSubmit={submit} className="space-y-4">
         <Field label="Turno" required>
-          <Select value={appointmentId} onChange={(e) => setAppointmentId(e.target.value)}>
+          <Select value={appointmentId} onChange={(e) => pickAppointment(e.target.value)}>
             <option value="">Seleccionar turno…</option>
             {candidates.map((a) => (
               <option key={a.id} value={a.id}>
@@ -209,8 +264,26 @@ function PaymentModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
           </Select>
         </Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Monto ($)" required>
-            <Input type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required placeholder="0.00" />
+          <Field
+            label="Monto ($)"
+            required={Boolean(selectedAppointment) && !hasFallback}
+            hint={
+              selectedAppointment
+                ? hasFallback
+                  ? `Opcional. Si lo dejás vacío se usa el precio del turno: ${formatMoney(fallbackAmount)}`
+                  : 'Obligatorio: el turno no tiene servicio/precio asignado.'
+                : 'Opcional si el turno tiene servicio asignado.'
+            }
+          >
+            <Input
+              type="number"
+              min={0.01}
+              max={99999999}
+              step="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder={fallbackAmount !== null ? String(fallbackAmount) : '0.00'}
+            />
           </Field>
           <Field label="Método" required>
             <Select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
@@ -242,7 +315,7 @@ function EditPaymentModal({ payment, onClose, onSaved }: { payment: Payment; onC
       await api.patch(`/cash/${payment.id}`, {
         amount: Number(amount),
         method,
-        notes: notes.trim() || undefined,
+        notes: notes.trim() || null,
       })
       toast('Pago actualizado')
       onSaved()

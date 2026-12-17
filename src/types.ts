@@ -23,6 +23,8 @@ export interface Service {
   id: string
   name: string
   price: number | string
+  active: boolean
+  duration?: number | null
 }
 
 export interface DayAvailability {
@@ -57,6 +59,8 @@ export interface Appointment {
   employee: Employee
   serviceId?: string | null
   service?: Service | null
+  priceAtTime?: number | string | null
+  extendedSlots?: number
 }
 
 export interface PagedAppointments {
@@ -79,6 +83,31 @@ export interface Payment {
 export interface AvailableSlot {
   start: string
   end: string
+}
+
+export interface ExtendableAppointment {
+  maxExtraSlots: number
+  nextSlots: AvailableSlot[]
+}
+
+export interface CashClosePayment {
+  id: string
+  amount: number
+  method: PaymentMethod
+  notes?: string | null
+  paidAt: string
+  customer: string | null
+  service: string | null
+}
+
+export interface CashCloseSummary {
+  date: string
+  total: number
+  paymentsCount: number
+  byMethod: Record<PaymentMethod, number>
+  topService: { name: string; count: number } | null
+  paymentsWithoutService: number
+  payments: CashClosePayment[]
 }
 
 export interface PublicAppointmentItem {

@@ -39,13 +39,19 @@ export default function Customers() {
     setEditing(c)
   }
 
+  const hasContact = Boolean(form.phone.trim() || form.email.trim())
+
   async function save(e: FormEvent) {
     e.preventDefault()
+    if (!form.name.trim()) return toast('Ingresá el nombre del cliente', 'info')
+    if (!hasContact) return toast('Ingresá al menos un teléfono o email', 'info')
     setSaving(true)
+    const phone = form.phone.trim()
+    const email = form.email.trim()
     const payload = {
       name: form.name.trim(),
-      phone: form.phone.trim(),
-      email: form.email.trim(),
+      phone: phone || null,
+      email: email || null,
     }
     try {
       if (editing) {
@@ -108,7 +114,7 @@ export default function Customers() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-white">{c.name}</p>
                 <p className="truncate text-xs text-gray-500">
-                  {c.phone ?? c.email ?? 'Sin contacto'}
+                  {[c.phone, c.email].filter(Boolean).join(' · ') || 'Sin contacto'}
                   {c.lastVisitAt && ` · Últ. ${formatDateShort(c.lastVisitAt)}`}
                 </p>
               </div>
@@ -132,7 +138,7 @@ export default function Customers() {
         footer={
           <>
             <Button variant="secondary" onClick={() => { setCreating(false); setEditing(null) }}>Cancelar</Button>
-            <Button onClick={save} loading={saving} disabled={!form.name || !form.phone || !form.email}>Guardar</Button>
+            <Button onClick={save} loading={saving} disabled={!form.name.trim() || !hasContact}>Guardar</Button>
           </>
         }
       >
@@ -141,11 +147,11 @@ export default function Customers() {
             <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nombre y apellido" required />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Teléfono" required>
-              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+54 11 1234-5678" required />
+            <Field label="Teléfono" hint="Completá al menos uno de los dos.">
+              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+54 11 1234-5678" />
             </Field>
-            <Field label="Email" required>
-              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="cliente@mail.com" required />
+            <Field label="Email">
+              <Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="cliente@mail.com" />
             </Field>
           </div>
         </form>

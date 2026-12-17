@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { useAuth } from '../lib/auth'
-import type { PagedAppointments, Payment } from '../types'
+import type { CashCloseSummary, PagedAppointments } from '../types'
 import { Badge, statusTone } from '../components/ui/Badge'
 import { Card, EmptyState } from '../components/ui/Feedback'
-import { formatMoney, formatTime, greeting, toMoneyNumber, todayISO, formatDateLong } from '../lib/format'
+import { formatMoney, formatTime, greeting, todayISO, formatDateLong } from '../lib/format'
 import { STATUS_LABEL } from '../lib/format'
 
 function DashboardSkeleton() {
@@ -28,11 +28,11 @@ export default function Dashboard() {
   const appointments = useData(() =>
     api.get<PagedAppointments>(`/appointments?from=${today}&to=${today}&pageSize=100&order=asc`),
   )
-  const todayPayments = useData<Payment[]>(
+  const todaySummary = useData<CashCloseSummary | null>(
     () =>
       isAdmin
-        ? api.get<Payment[]>(`/cash/payments/day?date=${todayISO()}`)
-        : Promise.resolve([]),
+        ? api.get<CashCloseSummary>(`/cash/payments/cash-close?date=${todayISO()}`)
+        : Promise.resolve(null),
     [isAdmin],
   )
 
@@ -42,12 +42,9 @@ export default function Dashboard() {
   )
 
   const pending = useMemo(() => todayAppointments.filter((a) => a.status === 'PENDING').length, [todayAppointments])
-  const dayTotal = useMemo(
-    () => (todayPayments.data ?? []).reduce((acc, p) => acc + toMoneyNumber(p.amount), 0),
-    [todayPayments.data],
-  )
+  const dayTotal = todaySummary.data?.total ?? 0
 
-  if (appointments.loading || todayPayments.loading) return <DashboardSkeleton />
+  if (appointments.loading || todaySummary.loading) return <DashboardSkeleton />
 
   return (
     <div className="space-y-6">

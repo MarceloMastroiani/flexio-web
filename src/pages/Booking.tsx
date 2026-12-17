@@ -5,7 +5,7 @@ import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
 import type { AvailableSlot, Service } from '../types'
 import { Button } from '../components/ui/Button'
-import { Field, Input, Select } from '../components/ui/Input'
+import { Field, Input, Select, Textarea } from '../components/ui/Input'
 import { Card } from '../components/ui/Feedback'
 import { formatDateLong, formatMoney, formatTime, greeting, todayISO } from '../lib/format'
 
@@ -26,6 +26,8 @@ export default function Booking() {
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState<{ time: string; employee: string; startsAt: string } | null>(null)
 
@@ -60,8 +62,10 @@ export default function Booking() {
         {
           name: name.trim(),
           phone: phone.trim(),
+          ...(email.trim() ? { email: email.trim() } : {}),
           employeeId,
           startsAt: slot.start,
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
         false,
       )
@@ -84,6 +88,8 @@ export default function Booking() {
     setSelectedSlot(null)
     setName('')
     setPhone('')
+    setEmail('')
+    setNotes('')
   }
 
   if (done) {
@@ -169,12 +175,40 @@ export default function Booking() {
           <div className="mt-6 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Tu nombre" required>
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre y apellido" />
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Nombre y apellido"
+                  maxLength={100}
+                  required
+                />
               </Field>
               <Field label="Teléfono" required>
-                <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+54 11 1234-5678" />
+                <Input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+54 11 1234-5678"
+                  required
+                />
               </Field>
             </div>
+            <Field label="Email" hint="Opcional. Lo usamos para enviarte la confirmación del turno.">
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="tucorreo@ejemplo.com"
+                autoComplete="email"
+              />
+            </Field>
+            <Field label="Notas" hint="Opcional. Contanos si necesitás algo especial (máx. 500 caracteres).">
+              <Textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                maxLength={500}
+                placeholder="Ej. Prefiero que me atienda Marcos"
+              />
+            </Field>
             <Button onClick={confirm} loading={submitting} className="w-full">
               Confirmar reserva · {formatTime(slots[selectedSlot].start)} {selectedEmployee ? `· ${selectedEmployee.name}` : ''}
             </Button>

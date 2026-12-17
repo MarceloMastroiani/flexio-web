@@ -3,13 +3,28 @@ import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { useAuth } from '../lib/auth'
 import { useToast } from '../components/ui/Toast'
-import type { Appointment, AppointmentStatus, AvailableSlot, Customer, Employee, PagedAppointments, Service } from '../types'
+import type {
+  Appointment,
+  AppointmentStatus,
+  AvailableSlot,
+  Customer,
+  Employee,
+  ExtendableAppointment,
+  PagedAppointments,
+  Service,
+} from '../types'
 import { Button } from '../components/ui/Button'
 import { Field, Input, Select } from '../components/ui/Input'
 import { Badge, statusTone } from '../components/ui/Badge'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
 import { Modal } from '../components/ui/Modal'
 import { formatDateShort, formatMoney, formatTime, todayISO, STATUS_LABEL } from '../lib/format'
+import {
+  MAX_APPOINTMENT_SLOTS,
+  isExtendableStatus,
+  isFinalStatus,
+  nextStatusOptions,
+} from '../lib/appointments'
 
 const STATUS_FILTERS: { value: AppointmentStatus | 'ALL'; label: string }[] = [
   { value: 'ALL', label: 'Todos' },
@@ -92,6 +107,7 @@ export default function Appointments() {
   }
 
   async function updateStatus(a: Appointment, status: AppointmentStatus) {
+    if (status === a.status) return
     try {
       await api.patch(`/appointments/${a.id}`, { status })
       toast(`Turno marcado como ${STATUS_LABEL[status].toLowerCase()}`)
@@ -285,27 +301,41 @@ export default function Appointments() {
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => setAssignTarget(a)}
-                    className="h-8 rounded-lg border border-surface-3 px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-surface-2 hover:text-white"
-                    title="Asignar servicio"
+                    disabled={a.status === 'CANCELLED'}
+                    className="h-8 rounded-lg border border-surface-3 px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-surface-2 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    title={
+                      a.status === 'CANCELLED'
+                        ? 'No se puede asignar servicio a un turno cancelado'
+                        : 'Asignar servicio'
+                    }
                   >
                     ✂️ Servicio
                   </button>
                   <button
                     onClick={() => setExtendTarget(a)}
-                    className="h-8 rounded-lg border border-surface-3 px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-surface-2 hover:text-white"
-                    title="Extender turno"
+                    disabled={!isExtendableStatus(a.status)}
+                    className="h-8 rounded-lg border border-surface-3 px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-surface-2 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    title={
+                      isExtendableStatus(a.status)
+                        ? 'Extender turno'
+                        : 'Solo los turnos pendientes o confirmados se pueden extender'
+                    }
                   >
                     ⏱ Extender
                   </button>
-                  <Select
-                    value={a.status}
-                    onChange={(e) => void updateStatus(a, e.target.value as AppointmentStatus)}
-                    className="h-8 w-36 text-xs"
-                  >
-                    {(['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as AppointmentStatus[]).map((s) => (
-                      <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-                    ))}
-                  </Select>
+                  {isFinalStatus(a.status) ? (
+                    <span className="px-2 text-[11px] text-gray-600">Estado final</span>
+                  ) : (
+                    <Select
+                      value={a.status}
+                      onChange={(e) => void updateStatus(a, e.target.value as AppointmentStatus)}
+                      className="h-8 w-36 text-xs"
+                    >
+                      {nextStatusOptions(a.status).map((s) => (
+                        <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                      ))}
+                    </Select>
+                  )}
                   {isAdmin && (
                     <button
                       onClick={() => setDeleteTarget(a)}
@@ -408,7 +438,7 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
   const [customerId, setCustomerId] = useState('')
   const [employeeId, setEmployeeId] = useState('')
   const [date, setDate] = useState(todayISO())
-  const [duration, setDuration] = useState('')
+  const [slotsCount, setSlotsCount] = useState('1')
   const [notes, setNotes] = useState('')
   const [slots, setSlots] = useState<AvailableSlot[] | null>(null)
   const [loadingSlots, setLoadingSlots] = useState(false)
@@ -417,11 +447,12 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
 
   const forbidden = customers.error || employees.error
   const selectedEmployee = employees.data?.find((e) => e.id === employeeId)
+  const slotMinutes = selectedEmployee?.slotMinutes ?? 30
+  const durationMinutes = Math.max(1, Number(slotsCount)) * slotMinutes
 
   function pickEmployee(id: string) {
     setEmployeeId(id)
-    const emp = employees.data?.find((e) => e.id === id)
-    setDuration(emp ? String(emp.slotMinutes) : '')
+    setSlotsCount('1')
     setSlots(null)
     setSelectedSlot(null)
   }
@@ -429,7 +460,6 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
   async function fetchSlots() {
     if (!customerId) return toast('Elegí el cliente', 'info')
     if (!employeeId) return toast('Elegí el empleado', 'info')
-    if (!duration || Number(duration) < 5) return toast('Ingresá una duración válida', 'info')
     setLoadingSlots(true)
     setSlots(null)
     setSelectedSlot(null)
@@ -455,7 +485,7 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
         customerId,
         employeeId,
         startsAt: slots[selectedSlot].start,
-        durationMinutes: Number(duration),
+        durationMinutes,
         notes: notes.trim() || undefined,
       })
       toast('Turno creado')
@@ -467,7 +497,7 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
     }
   }
 
-  const formReady = Boolean(customerId && employeeId && duration)
+  const formReady = Boolean(customerId && employeeId)
 
   return (
     <Modal
@@ -513,8 +543,23 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
         <Field label="Fecha" required>
           <Input type="date" value={date} min={todayISO()} onChange={(e) => { setDate(e.target.value); setSlots(null); setSelectedSlot(null) }} />
         </Field>
-        <Field label="Duración (min)" required hint={selectedEmployee ? `Por defecto del empleado: ${selectedEmployee.slotMinutes} min` : undefined}>
-          <Input type="number" min={5} max={480} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="30" className="w-28" />
+        <Field
+          label="Duración"
+          required
+          hint={selectedEmployee ? `Bloques de ${slotMinutes} min · hasta ${MAX_APPOINTMENT_SLOTS} slots` : 'Elegí un empleado para calcular la duración'}
+        >
+          <Select
+            value={slotsCount}
+            onChange={(e) => setSlotsCount(e.target.value)}
+            disabled={!selectedEmployee}
+            className="w-44"
+          >
+            {Array.from({ length: MAX_APPOINTMENT_SLOTS }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n} slot{n > 1 ? 's' : ''} · {n * slotMinutes} min
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field label="Notas">
           <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Opcional" />
@@ -543,7 +588,13 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
           </div>
           {selectedSlot !== null && slots[selectedSlot] && (
             <p className="mt-2 text-xs text-gray-500">
-              Turno de {formatTime(slots[selectedSlot].start)} a {formatTime(slots[selectedSlot].end)}
+              Turno de {formatTime(slots[selectedSlot].start)} a{' '}
+              {formatTime(
+                new Date(
+                  new Date(slots[selectedSlot].start).getTime() + durationMinutes * 60_000,
+                ).toISOString(),
+              )}{' '}
+              ({durationMinutes} min)
             </p>
           )}
         </div>
@@ -558,7 +609,21 @@ function AssignServiceModal({ appointment, onClose, onSaved }: { appointment: Ap
   const [serviceId, setServiceId] = useState(appointment.serviceId ?? '')
   const [saving, setSaving] = useState(false)
 
+  const loadedServices = services.data ?? []
+  const currentServiceInactive =
+    Boolean(appointment.serviceId) &&
+    services.data !== null &&
+    !loadedServices.some((s) => s.id === appointment.serviceId)
+
   async function save() {
+    if (
+      serviceId &&
+      serviceId === appointment.serviceId &&
+      services.data !== null &&
+      !loadedServices.some((s) => s.id === serviceId)
+    ) {
+      return toast('El servicio actual está inactivo. Elegí uno activo o quitá el servicio.', 'info')
+    }
     setSaving(true)
     try {
       await api.patch(`/appointments/${appointment.id}`, { serviceId: serviceId || null })
@@ -586,10 +651,22 @@ function AssignServiceModal({ appointment, onClose, onSaved }: { appointment: Ap
       <p className="mb-3 text-xs text-gray-500">
         Turno de {appointment.customer.name} · {formatTime(appointment.startsAt)}
       </p>
-      <Field label="Servicio" hint="Se usa para métricas e información. Podés dejarlo sin asignar.">
+      <Field
+        label="Servicio"
+        hint={
+          currentServiceInactive
+            ? 'El servicio actual está inactivo. Elegí uno activo o quitá el servicio.'
+            : 'Se usa para métricas e información. Podés dejarlo sin asignar.'
+        }
+      >
         <Select value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
           <option value="">Sin servicio</option>
-          {(services.data ?? []).map((s) => (
+          {currentServiceInactive && appointment.service && (
+            <option value={appointment.serviceId ?? ''}>
+              {appointment.service.name} (inactivo)
+            </option>
+          )}
+          {loadedServices.map((s) => (
             <option key={s.id} value={s.id}>{s.name} · {formatMoney(s.price)}</option>
           ))}
         </Select>
@@ -600,30 +677,23 @@ function AssignServiceModal({ appointment, onClose, onSaved }: { appointment: Ap
 
 function ExtendModal({ appointment, onClose, onSaved }: { appointment: Appointment; onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast()
-  const [target, setTarget] = useState<AvailableSlot | null>(null)
+  const [slotsToAdd, setSlotsToAdd] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const date = useMemo(() => appointment.startsAt.slice(0, 10), [appointment.startsAt])
-
-  // Bloques libres que empiezan después del fin del turno actual
-  const slots = useData<AvailableSlot[]>(
-    async () => {
-      const res = await api.get<AvailableSlot[]>(
-        `/appointments/available?employeeId=${appointment.employeeId}&date=${date}`,
-        false,
-      )
-      return res.filter((s) => new Date(s.start) >= new Date(appointment.endsAt))
-    },
-    [appointment.employeeId, appointment.endsAt, date],
+  const extendable = useData<ExtendableAppointment>(
+    () => api.get<ExtendableAppointment>(`/appointments/${appointment.id}/extendable`),
+    [appointment.id],
   )
 
+  const availableSlots = extendable.data?.nextSlots ?? []
+
   async function save() {
-    if (!target) return
-    const minutes = Math.round((new Date(target.end).getTime() - new Date(appointment.startsAt).getTime()) / 60000)
+    if (slotsToAdd === null) return
     setSaving(true)
     try {
-      await api.patch(`/appointments/${appointment.id}`, { durationMinutes: minutes })
-      toast(`Turno extendido a ${formatTime(target.end)}`)
+      await api.patch(`/appointments/${appointment.id}/extend`, { slots: slotsToAdd })
+      const targetEnd = availableSlots[slotsToAdd - 1]?.end
+      toast(targetEnd ? `Turno extendido hasta ${formatTime(targetEnd)}` : 'Turno extendido')
       onSaved()
     } catch (err) {
       toast(err instanceof Error ? err.message : 'No se pudo extender el turno', 'error')
@@ -640,35 +710,67 @@ function ExtendModal({ appointment, onClose, onSaved }: { appointment: Appointme
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button onClick={save} disabled={!target || saving} loading={saving}>Extender</Button>
+          <Button onClick={save} disabled={slotsToAdd === null || saving} loading={saving}>Extender</Button>
         </>
       }
     >
       <p className="mb-3 text-xs text-gray-500">
         Turno de {appointment.customer.name}: {formatTime(appointment.startsAt)} a {formatTime(appointment.endsAt)} ({durationLabel(appointment)}).
-        Elegí hasta qué horario extenderlo.
+        {isExtendableStatus(appointment.status)
+          ? ' Elegí cuántos slots agregar.'
+          : ' Solo los turnos pendientes o confirmados se pueden extender.'}
       </p>
-      {slots.loading ? (
-        <Spinner label="Buscando horarios libres…" />
-      ) : slots.error ? (
-        <EmptyState icon="⚠️" title="No se pudo consultar" subtitle={slots.error} />
-      ) : (slots.data ?? []).length === 0 ? (
-        <EmptyState icon="🔒" title="No hay bloques libres" subtitle="Los horarios siguientes ya están ocupados." />
+      {extendable.loading ? (
+        <Spinner label="Buscando bloques libres…" />
+      ) : extendable.error ? (
+        <EmptyState icon="⚠️" title="No se pudo consultar" subtitle={extendable.error} />
+      ) : !isExtendableStatus(appointment.status) ? (
+        <EmptyState
+          icon="🔒"
+          title="No se puede extender"
+          subtitle="Solo los turnos pendientes o confirmados se pueden extender."
+        />
+      ) : availableSlots.length === 0 ? (
+        <EmptyState
+          icon="🔒"
+          title={extendable.data?.maxExtraSlots === 0 ? 'Máximo de extensión alcanzado' : 'No hay bloques libres'}
+          subtitle={
+            extendable.data?.maxExtraSlots === 0
+              ? 'El turno ya alcanzó el máximo de slots extra permitido.'
+              : 'Los bloques siguientes están ocupados o fuera del horario laboral.'
+          }
+        />
       ) : (
-        <div className="grid grid-cols-3 gap-2">
-          {(slots.data ?? []).map((s) => (
-            <button
-              key={s.start}
-              type="button"
-              onClick={() => setTarget(s)}
-              className={`rounded-lg border px-2 py-2 text-center text-xs font-medium transition-colors ${
-                target?.start === s.start ? 'border-brand-500 bg-brand-600 text-white' : 'border-surface-3 bg-surface-0/50 text-gray-300 hover:bg-surface-2'
-              }`}
-            >
-              {formatTime(s.start)}–{formatTime(s.end)}
-            </button>
-          ))}
-        </div>
+        <>
+          {extendable.data && extendable.data.maxExtraSlots > 0 && (
+            <p className="mb-2 text-[11px] text-gray-500">
+              Podés agregar hasta {extendable.data.maxExtraSlots} slot
+              {extendable.data.maxExtraSlots === 1 ? '' : 's'} más.
+            </p>
+          )}
+          <div className="space-y-2">
+            {availableSlots.map((slot, i) => {
+              const n = i + 1
+              return (
+                <button
+                  key={slot.start}
+                  type="button"
+                  onClick={() => setSlotsToAdd(n)}
+                  className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                    slotsToAdd === n
+                      ? 'border-brand-500 bg-brand-600 text-white'
+                      : 'border-surface-3 bg-surface-0/50 text-gray-300 hover:bg-surface-2'
+                  }`}
+                >
+                  <span>
+                    +{n} slot{n > 1 ? 's' : ''}
+                  </span>
+                  <span>hasta {formatTime(slot.end)}</span>
+                </button>
+              )
+            })}
+          </div>
+        </>
       )}
     </Modal>
   )
