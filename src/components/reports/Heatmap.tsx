@@ -10,7 +10,7 @@ export function Heatmap({
   busiestSlot: HeatmapBusiestSlot | null
 }) {
   if (matrix.length === 0) {
-    return <p className="py-10 text-center text-xs text-gray-500">Sin datos en el período</p>
+    return <p className="py-10 text-center text-xs text-muted">Sin datos en el período</p>
   }
 
   const max = Math.max(1, ...matrix.flat())
@@ -21,7 +21,7 @@ export function Heatmap({
       <div className="overflow-x-auto">
         <div className="min-w-[560px]">
           <div
-            className="mb-1 grid text-[9px] text-gray-500"
+            className="mb-1 grid text-[9px] text-muted"
             style={{ gridTemplateColumns: '40px repeat(24, minmax(0, 1fr))' }}
           >
             <span />
@@ -37,7 +37,7 @@ export function Heatmap({
               className="mb-0.5 grid items-center"
               style={{ gridTemplateColumns: '40px repeat(24, minmax(0, 1fr))' }}
             >
-              <span className="text-[10px] text-gray-500">{DAYS[dayIndex]}</span>
+              <span className="text-[10px] text-muted">{DAYS[dayIndex]}</span>
               {row.map((count, hour) => (
                 <div
                   key={hour}
@@ -46,8 +46,8 @@ export function Heatmap({
                   style={{
                     backgroundColor:
                       count === 0
-                        ? 'rgba(255,255,255,0.04)'
-                        : `rgba(145,71,255,${0.15 + 0.85 * (count / max)})`,
+                        ? '#e7eeeb'
+                        : `rgba(18,63,58,${0.18 + 0.82 * (count / max)})`,
                   }}
                 />
               ))}
@@ -56,7 +56,7 @@ export function Heatmap({
         </div>
       </div>
       {busiestSlot && (
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs text-muted">
           Horario con más turnos: {DAYS[busiestSlot.weekday - 1] ?? ''} {busiestSlot.hour}:00 (
           {busiestSlot.count})
         </p>

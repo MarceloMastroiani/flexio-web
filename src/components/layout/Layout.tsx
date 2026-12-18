@@ -1,109 +1,99 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
+import { usePresence } from '../../lib/usePresence'
+import { CombMark, MenuIcon, NavIcon } from './navIcons'
+import './shell.css'
 
 const NAV = [
-  { to: '/admin', label: 'Inicio', icon: '🏠', end: true },
-  { to: '/admin/turnos', label: 'Turnos', icon: '📅', admin: false },
-  { to: '/admin/servicios', label: 'Servicios', icon: '✂️', admin: true },
-  { to: '/admin/clientes', label: 'Clientes', icon: '👥', admin: true },
-  { to: '/admin/empleados', label: 'Empleados', icon: '💇', admin: true },
-  { to: '/admin/caja', label: 'Caja', icon: '💰', admin: true },
-  { to: '/admin/usuarios', label: 'Usuarios', icon: '🔐', admin: true },
-  { to: '/admin/reportes', label: 'Reportes', icon: '📊', admin: true },
+  { to: '/admin', label: 'Inicio', icon: 'home', end: true },
+  { to: '/admin/turnos', label: 'Turnos', icon: 'calendar', admin: false },
+  { to: '/admin/servicios', label: 'Servicios', icon: 'scissors', admin: true },
+  { to: '/admin/clientes', label: 'Clientes', icon: 'people', admin: true },
+  { to: '/admin/empleados', label: 'Empleados', icon: 'person', admin: true },
+  { to: '/admin/caja', label: 'Caja', icon: 'cash', admin: true },
+  { to: '/admin/usuarios', label: 'Usuarios', icon: 'lock', admin: true },
+  { to: '/admin/reportes', label: 'Reportes', icon: 'chart', admin: true },
 ]
 
 export function Layout() {
   const { user, logout, isAdmin } = useAuth()
   const [open, setOpen] = useState(false)
+  const menu = usePresence(open, 280)
   const location = useLocation()
+  const home = location.pathname === '/admin'
+  const [shownPath, setShownPath] = useState(location.pathname)
+  const [fadePage, setFadePage] = useState(false)
+  if (location.pathname !== shownPath) {
+    setShownPath(location.pathname)
+    setFadePage(true)
+  }
 
   useEffect(() => setOpen(false), [location.pathname])
 
   const items = NAV.filter((n) => !n.admin || isAdmin)
+  const section =
+    items.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)))?.label ?? 'Flexio'
+  const roleLabel = user?.role === 'ADMIN' ? 'Administrador' : 'Staff'
 
   return (
-    <div className="flex h-full min-h-screen">
-      {open && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setOpen(false)} />}
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 transform flex-col border-r border-surface-3 bg-surface-1 transition-transform lg:static lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="flex items-center gap-3 border-b border-surface-3 px-5 py-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-lg shadow-lg shadow-brand-900/50">
-            💇
-          </div>
-          <div>
-            <p className="text-sm font-bold text-white">Flexio</p>
-            <p className="text-[11px] text-gray-500">Gestión de peluquería</p>
-          </div>
+    <div className="shell-home">
+      {menu.mounted && (
+        <button
+          type="button"
+          className={`shell-scrim${menu.active ? '' : ' is-leaving'}`}
+          aria-label="Cerrar menú"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <aside className={`shell-aside${open ? ' is-open' : ''}`}>
+        <div className="shell-brand">
+          <CombMark className="shell-comb" />
+          <p>
+            Flexio
+            <span>Gestión de peluquería</span>
+          </p>
         </div>
-
-        <nav className="space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="shell-nav" aria-label="Panel">
           {items.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-brand-950/70 text-brand-300'
-                    : 'text-gray-400 hover:bg-surface-2 hover:text-white'
-                }`
-              }
+              className={({ isActive }) => `shell-link${isActive ? ' is-active' : ''}`}
             >
-              <span className="text-base">{n.icon}</span>
+              <NavIcon name={n.icon} />
               {n.label}
             </NavLink>
           ))}
         </nav>
-
-        <div className="border-t border-surface-3 p-4 sticky top-5/6">
-          <div className="mb-3 flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-3 text-sm font-semibold text-brand-300">
+        <div className="shell-account">
+          <div className="shell-who">
+            <span className="shell-initial" aria-hidden="true">
               {(user?.email ?? '?')[0]?.toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-white">{user?.email}</p>
-              <p className="text-[11px] text-gray-500">{user?.role === 'ADMIN' ? 'Administrador' : 'Staff'}</p>
+            </span>
+            <div>
+              <p>{user?.email}</p>
+              <span>{roleLabel}</span>
             </div>
           </div>
-          <Link
-            to="/admin/cambiar-password"
-            className="mb-2 block w-full rounded-lg border border-surface-3 py-2 text-center text-xs font-medium text-gray-400 transition-colors hover:bg-surface-2 hover:text-white"
-          >
+          <Link to="/admin/cambiar-password" className="shell-textbtn">
             Cambiar contraseña
           </Link>
-          <button
-            onClick={logout}
-            className="w-full rounded-lg border border-surface-3 py-2 text-xs font-medium text-gray-400 transition-colors hover:bg-surface-2 hover:text-white"
-          >
+          <button type="button" className="shell-textbtn" onClick={logout}>
             Cerrar sesión
           </button>
         </div>
       </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-surface-3 bg-surface-0/80 px-4 backdrop-blur lg:px-8">
-          <button
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 hover:bg-surface-2 lg:hidden"
-            onClick={() => setOpen(true)}
-          >
-            ☰
+      <div className="shell-main">
+        <header className="shell-top">
+          <button type="button" className="shell-menu" aria-label="Abrir menú" onClick={() => setOpen(true)}>
+            <MenuIcon />
           </button>
-          <h2 className="text-sm font-medium text-gray-400">
-            {items.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)))?.label ?? 'Flexio'}
-          </h2>
-          <div className="ml-auto flex items-center gap-2">
-            <span className="rounded-full border border-brand-800/60 bg-brand-950/50 px-3 py-1 text-[11px] font-medium text-brand-300">
-              {user?.role === 'ADMIN' ? 'Administrador' : 'Staff'}
-            </span>
-          </div>
+          {!home && <h2 key={section} className={`shell-section${fadePage ? ' motion-fade-in' : ''}`}>{section}</h2>}
+          <span className="shell-role">{roleLabel}</span>
         </header>
-
-        <main className="flex-1 px-4 py-6 lg:px-8">
+        <main key={location.pathname} className={`shell-content${fadePage ? ' motion-fade-in' : ''}`}>
           <Outlet />
         </main>
       </div>

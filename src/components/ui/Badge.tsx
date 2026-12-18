@@ -2,20 +2,19 @@ import type { ReactNode } from 'react'
 
 type Tone = 'gray' | 'violet' | 'emerald' | 'amber' | 'rose' | 'sky'
 
-const tones: Record<Tone, string> = {
-  gray: 'bg-surface-3 text-gray-300 border-surface-3',
-  violet: 'bg-brand-950/60 text-brand-300 border-brand-800/60',
-  emerald: 'bg-emerald-950/60 text-emerald-300 border-emerald-800/60',
-  amber: 'bg-amber-950/60 text-amber-300 border-amber-800/60',
-  rose: 'bg-rose-950/60 text-rose-300 border-rose-800/60',
-  sky: 'bg-sky-950/60 text-sky-300 border-sky-800/60',
+const dots: Record<Tone, string> = {
+  gray: 'bg-line',
+  violet: 'bg-[#123f3a]',
+  emerald: 'bg-[#1e7a45]',
+  amber: 'bg-[#c4a056]',
+  rose: 'bg-[#c0392b]',
+  sky: 'bg-[#3d8f7a]',
 }
 
 export function Badge({ tone = 'gray', children }: { tone?: Tone; children: ReactNode }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${tones[tone]}`}
-    >
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink">
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dots[tone]}`} aria-hidden="true" />
       {children}
     </span>
   )

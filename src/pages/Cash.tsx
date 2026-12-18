@@ -4,6 +4,7 @@ import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
 import type { CashCloseSummary, PagedAppointments, Payment, PaymentMethod } from '../types'
 import { Button } from '../components/ui/Button'
+import { TrashButton } from '../components/ui/TrashButton'
 import { Field, Input, Select } from '../components/ui/Input'
 import { Badge, methodTone } from '../components/ui/Badge'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
@@ -60,12 +61,12 @@ export default function Cash() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-44" />
         <Card className="flex items-center gap-3 px-4 py-2.5">
-          <span className="text-xs text-gray-400">Total del día</span>
-          <span className="text-lg font-bold text-emerald-300">{formatMoney(total)}</span>
+          <span className="text-xs text-muted">Total del día</span>
+          <span className="text-lg font-bold">{formatMoney(total)}</span>
         </Card>
         <Card className="flex items-center gap-3 px-4 py-2.5">
-          <span className="text-xs text-gray-400">Cobros</span>
-          <span className="text-lg font-bold text-white">{summary?.paymentsCount ?? 0}</span>
+          <span className="text-xs text-muted">Cobros</span>
+          <span className="text-lg font-bold text-ink">{summary?.paymentsCount ?? 0}</span>
         </Card>
       </div>
 
@@ -75,10 +76,10 @@ export default function Cash() {
           return (
             <Card key={m} className="p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-400">{METHOD_LABEL[m]}</span>
+                <span className="text-xs text-muted">{METHOD_LABEL[m]}</span>
                 <Badge tone={methodTone[m]}>{formatMoney(value)}</Badge>
               </div>
-              <p className="mt-1 text-xl font-bold text-white">{value ? formatMoney(value) : '—'}</p>
+              <p className="mt-1 text-xl font-bold text-ink">{value ? formatMoney(value) : '—'}</p>
             </Card>
           )
         })}
@@ -86,14 +87,14 @@ export default function Cash() {
 
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
         <Card className="flex items-center justify-between gap-3 p-4">
-          <span className="text-xs text-gray-400">Servicio más cobrado</span>
-          <span className="text-sm font-semibold text-white">
+          <span className="text-xs text-muted">Servicio más cobrado</span>
+          <span className="text-sm font-semibold text-ink">
             {summary?.topService ? `${summary.topService.name} (${summary.topService.count})` : '—'}
           </span>
         </Card>
         <Card className="flex items-center justify-between gap-3 p-4">
-          <span className="text-xs text-gray-400">Pagos sin servicio</span>
-          <span className="text-sm font-semibold text-white">{summary?.paymentsWithoutService ?? 0}</span>
+          <span className="text-xs text-muted">Pagos sin servicio</span>
+          <span className="text-sm font-semibold text-ink">{summary?.paymentsWithoutService ?? 0}</span>
         </Card>
       </div>
 
@@ -110,35 +111,29 @@ export default function Cash() {
       ) : (
         <div className="space-y-2">
           {(payments.data ?? []).map((p) => (
-            <Card key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="flex w-20 flex-col">
-                <span className="text-sm font-semibold text-white">{formatTime(p.paidAt)}</span>
+            <Card key={p.id} className="relative overflow-hidden">
+              <div className="grid gap-3 px-4 py-3 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:items-center">
+                <span className="text-sm font-semibold tabular-nums text-ink">{formatTime(p.paidAt)}</span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">
+                    {p.appointment?.customer?.name ?? 'Turno'}
+                  </p>
+                  <p className="truncate text-xs text-muted">
+                    {p.appointment ? (p.appointment.service?.name ?? 'Sin servicio') : 'Sin turno'}
+                    {p.notes ? ` · ${p.notes}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 sm:flex-col sm:items-end">
+                  <span className="text-sm font-semibold tabular-nums text-ink">{formatMoney(p.amount)}</span>
+                  <Badge tone={methodTone[p.method]}>{METHOD_LABEL[p.method]}</Badge>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-white">
-                  {p.appointment?.customer?.name ?? 'Turno'}
-                </p>
-                <p className="truncate text-xs text-gray-500">
-                  {p.appointment ? (p.appointment.service?.name ?? 'Sin servicio') : ''}
-                  {p.notes ? ` · ${p.notes}` : ''}
-                </p>
+              <div className="flex flex-wrap gap-2 border-t border-line bg-paper py-2.5 pl-4 pr-14">
+                <Button type="button" size="sm" variant="plain" onClick={() => setEditing(p)}>
+                  Editar
+                </Button>
               </div>
-              <Badge tone={methodTone[p.method]}>{METHOD_LABEL[p.method]}</Badge>
-              <span className="text-sm font-bold text-emerald-300">{formatMoney(p.amount)}</span>
-              <div className="flex gap-1">
-                <button
-                  onClick={() => setEditing(p)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white"
-                >
-                  ✏️
-                </button>
-                <button
-                  onClick={() => setDeleteTarget(p)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-rose-950/50 hover:text-rose-400"
-                >
-                  🗑
-                </button>
-              </div>
+              <TrashButton className="absolute right-3 bottom-2.5" label="Eliminar pago" onClick={() => setDeleteTarget(p)} />
             </Card>
           ))}
         </div>

@@ -40,6 +40,13 @@ import {
 
 type Tab = 'summary' | 'revenue' | 'appointments' | 'services' | 'employees' | 'customers'
 
+const STATUS_RULE = {
+  PENDING: 'border-b-[#c4a056]',
+  CONFIRMED: 'border-b-[#3d8f7a]',
+  COMPLETED: 'border-b-[#1e7a45]',
+  CANCELLED: 'border-b-[#c0392b]',
+} as const
+
 const TABS: { id: Tab; label: string }[] = [
   { id: 'summary', label: 'Resumen' },
   { id: 'revenue', label: 'Ingresos' },
@@ -185,13 +192,16 @@ export default function Reports() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap gap-1 rounded-lg border border-surface-3 bg-surface-1 p-1">
+      <div className="mb-4 flex flex-wrap gap-1 border-b border-line" role="tablist" aria-label="Reportes">
         {TABS.map((t) => (
           <button
             key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              tab === t.id ? 'bg-brand-600 text-white' : 'text-gray-400 hover:text-white'
+            className={`report-tab -mb-px h-9 border-0 bg-transparent px-3 text-xs font-semibold ${
+              tab === t.id ? 'is-on text-field' : 'text-muted hover:text-ink'
             }`}
           >
             {t.label}
@@ -212,7 +222,7 @@ export default function Reports() {
       />
 
       {error && (
-        <Card className="mb-4 border-rose-800/60 bg-rose-950/30 p-4 text-sm text-rose-300">
+        <Card className="mb-4 border-[#e2b2aa] bg-[#f8e8e4] p-4 text-sm text-[#6e2424]">
           {error}
         </Card>
       )}
@@ -220,7 +230,7 @@ export default function Reports() {
       {loading ? (
         <Spinner label="Generando reporte…" />
       ) : (
-        <div>
+        <div key={tab} className="motion-fade-in motion-fade-in-short">
           {tab === 'summary' && (
             <SummaryTab
               data={summary}
@@ -277,7 +287,7 @@ function SummaryTab({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-xs text-gray-400">
+        <label className="flex items-center gap-2 text-xs text-muted">
           <input
             type="checkbox"
             checked={compare}
@@ -287,32 +297,30 @@ function SummaryTab({
           Comparar con período anterior
         </label>
         {comparison && (
-          <span className="text-[11px] text-gray-500">
+          <span className="text-[11px] text-muted">
             vs {comparison.from} → {comparison.to}
           </span>
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Ingresos" metric={data.revenue} format={formatMoney} icon="💵" />
-        <MetricCard label="Cobros" metric={data.paymentsCount} format={int} icon="🧾" />
-        <MetricCard label="Ticket promedio" metric={data.averageTicket} format={formatMoney} icon="🎟️" />
-        <MetricCard label="Turnos" metric={data.appointmentsTotal} format={int} icon="📅" />
-        <MetricCard label="Tasa de completado" metric={data.completionRatePct} format={formatPct} icon="✅" />
-        <MetricCard label="Tasa de cancelación" metric={data.cancellationRatePct} format={formatPct} icon="🚫" />
-        <MetricCard label="Clientes nuevos" metric={data.newCustomers} format={int} icon="👥" />
-        <MetricCard label="Ocupación" metric={data.occupancyPct} format={formatPct} icon="⏱️" />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label="Ingresos" metric={data.revenue} format={formatMoney} emphasis />
+        <MetricCard label="Cobros" metric={data.paymentsCount} format={int} />
+        <MetricCard label="Ticket promedio" metric={data.averageTicket} format={formatMoney} />
+        <MetricCard label="Turnos" metric={data.appointmentsTotal} format={int} />
+        <MetricCard label="Tasa de completado" metric={data.completionRatePct} format={formatPct} />
+        <MetricCard label="Tasa de cancelación" metric={data.cancellationRatePct} format={formatPct} />
+        <MetricCard label="Clientes nuevos" metric={data.newCustomers} format={int} />
+        <MetricCard label="Ocupación" metric={data.occupancyPct} format={formatPct} />
       </div>
 
-      <Card className="p-4">
-        <div className="flex items-center gap-2 text-xs text-gray-400">
-          <span className="text-base">✂️</span> Servicio más pedido
-        </div>
-        <p className="mt-2 text-2xl font-bold text-white">
+      <Card className="bg-[linear-gradient(120deg,#e7f2ef_0%,#fbfcfb_42%)] p-5">
+        <div className="text-xs text-muted">Servicio más pedido</div>
+        <p className="mt-2 font-[Petrona,serif] text-3xl font-medium tracking-tight text-ink">
           {data.topService ? data.topService.name : '—'}
         </p>
         {data.topService && (
-          <p className="mt-1 text-[11px] text-gray-500">{data.topService.count} turnos completados</p>
+          <p className="mt-1 text-sm text-muted">{data.topService.count} turnos completados</p>
         )}
       </Card>
     </div>
@@ -324,21 +332,21 @@ function RevenueTab({ data, onExport }: { data: RevenueData | null; onExport: ()
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Ingresos" value={formatMoney(data.total)} icon="💵" />
+        <StatCard label="Ingresos" value={formatMoney(data.total)} emphasis />
         <StatCard label="Cobros" value={int(data.paymentsCount)} icon="🧾" />
         <StatCard label="Ticket promedio" value={formatMoney(data.averageTicket)} icon="🎟️" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-white">Evolución de ingresos</h3>
+          <h3 className="mb-3 text-sm font-semibold text-ink">Evolución de ingresos</h3>
           <SeriesChart
             points={data.series.map((p) => ({ label: p.date, value: p.total }))}
             formatValue={formatMoney}
           />
         </Card>
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-white">Por método de pago</h3>
+          <h3 className="mb-3 text-sm font-semibold text-ink">Por método de pago</h3>
           <SimpleTable
             columns={[
               { key: 'method', label: 'Método', render: (r) => METHOD_LABEL[r.method] ?? r.method },
@@ -376,26 +384,26 @@ function AppointmentsTab({
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Turnos" value={int(data.total)} icon="📅" />
+        <StatCard label="Turnos" value={int(data.total)} emphasis />
         <StatCard label="Completado" value={formatPct(data.completionRatePct)} icon="✅" />
         <StatCard label="Cancelación" value={formatPct(data.cancellationRatePct)} icon="🚫" />
         <StatCard label="Extendidos" value={int(data.extendedCount)} icon="⏱️" />
       </div>
 
       <Card className="p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">Por estado</h3>
+        <h3 className="mb-3 text-sm font-semibold text-ink">Por estado</h3>
         <div className="grid gap-3 sm:grid-cols-4">
           {(['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as const).map((s) => (
-            <div key={s} className="rounded-lg border border-surface-3 bg-surface-0/50 p-3">
-              <p className="text-[11px] text-gray-500">{STATUS_LABEL[s]}</p>
-              <p className="mt-1 text-xl font-bold text-white">{int(data.byStatus[s])}</p>
+            <div key={s} className={`rounded-xl border border-line border-b-2 bg-paper p-3 ${STATUS_RULE[s]}`}>
+              <p className="text-[11px] text-muted">{STATUS_LABEL[s]}</p>
+              <p className="mt-1 font-[Petrona,serif] text-3xl font-medium tracking-tight text-ink">{int(data.byStatus[s])}</p>
             </div>
           ))}
         </div>
       </Card>
 
       <Card className="p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">Evolución de turnos</h3>
+        <h3 className="mb-3 text-sm font-semibold text-ink">Evolución de turnos</h3>
         <SeriesChart
           points={data.series.map((p) => ({ label: p.date, value: p.total }))}
           color="#38bdf8"
@@ -404,7 +412,7 @@ function AppointmentsTab({
       </Card>
 
       <Card className="p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">Mapa de calor (día × hora)</h3>
+        <h3 className="mb-3 text-sm font-semibold text-ink">Mapa de calor (día × hora)</h3>
         {heatmap ? <Heatmap matrix={heatmap.matrix} busiestSlot={heatmap.busiestSlot} /> : null}
       </Card>
 
@@ -427,7 +435,7 @@ function ServicesTab({ data }: { data: ServicesData | null }) {
       </div>
 
       <Card className="p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">Top servicios</h3>
+        <h3 className="mb-3 text-sm font-semibold text-ink">Top servicios</h3>
         <SimpleTable
           columns={[
             { key: 'name', label: 'Servicio' },
@@ -458,7 +466,7 @@ function EmployeesTab({ data }: { data: EmployeesData | null }) {
       </div>
 
       <Card className="p-5">
-        <h3 className="mb-3 text-sm font-semibold text-white">Rendimiento por empleado</h3>
+        <h3 className="mb-3 text-sm font-semibold text-ink">Rendimiento por empleado</h3>
         <SimpleTable
           columns={[
             { key: 'name', label: 'Empleado' },
@@ -512,7 +520,7 @@ function CustomersTab({
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-white">Top por gasto</h3>
+          <h3 className="mb-3 text-sm font-semibold text-ink">Top por gasto</h3>
           <SimpleTable
             columns={[
               { key: 'name', label: 'Cliente' },
@@ -523,7 +531,7 @@ function CustomersTab({
           />
         </Card>
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold text-white">Top por visitas</h3>
+          <h3 className="mb-3 text-sm font-semibold text-ink">Top por visitas</h3>
           <SimpleTable
             columns={[
               { key: 'name', label: 'Cliente' },
@@ -537,9 +545,9 @@ function CustomersTab({
 
       <Card className="p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-white">Clientes inactivos</h3>
+          <h3 className="text-sm font-semibold text-ink">Clientes inactivos</h3>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-gray-500">Sin turno hace</span>
+            <span className="text-[11px] text-muted">Sin turno hace</span>
             <Select
               value={String(days)}
               onChange={(e) => onChangeDays(Number(e.target.value))}
@@ -568,7 +576,7 @@ function CustomersTab({
           empty="No hay clientes inactivos en este período"
         />
 
-        <div className="mt-3 flex items-center justify-between text-xs text-gray-500">
+        <div className="mt-3 flex items-center justify-between text-xs text-muted">
           <span>{inactive ? `${inactive.total} inactivos` : ''}</span>
           <div className="flex gap-2">
             <Button
