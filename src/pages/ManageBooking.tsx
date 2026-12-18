@@ -55,20 +55,17 @@ export default function ManageBooking() {
     <div className="relative min-h-screen bg-surface-0 px-4 py-10">
       <div className="mx-auto max-w-2xl">
         <div className="mb-8 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 text-sm font-bold text-white">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm">
-              💇
-            </span>
+          <Link to="/" className="font-[Petrona] text-2xl font-medium text-ink">
             Flexio
           </Link>
-          <Link to="/" className="text-xs font-medium text-gray-400 hover:text-white">
-            ← Reservar un turno
+          <Link to="/" className="text-sm font-medium text-field hover:underline">
+            Reservar un turno
           </Link>
         </div>
 
         <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold text-white">Gestioná tu turno</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold text-ink">Gestioná tu turno</h1>
+          <p className="mt-1 text-sm text-muted">
             Ingresá el teléfono con el que reservaste para ver y cancelar tus turnos.
           </p>
         </div>
@@ -105,16 +102,16 @@ export default function ManageBooking() {
               {items.map((item) => (
                 <Card key={item.id} className="flex flex-wrap items-center gap-3 p-4">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-ink">
                       {formatDateLong(item.startsAt)}
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted">
                       {formatTime(item.startsAt)} · {item.employeeName}
                     </p>
                   </div>
                   <Badge tone={statusTone[item.status]}>{STATUS_LABEL[item.status]}</Badge>
                   {item.cancellable ? (
-                    <Button variant="danger" size="sm" onClick={() => setCancelTarget(item)}>
+                    <Button variant="plain" size="sm" onClick={() => setCancelTarget(item)}>
                       Cancelar
                     </Button>
                   ) : (

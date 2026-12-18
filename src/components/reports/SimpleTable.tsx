@@ -23,14 +23,14 @@ export function SimpleTable<T>({
   empty?: string
 }) {
   if (rows.length === 0) {
-    return <p className="py-8 text-center text-xs text-gray-500">{empty ?? 'Sin datos'}</p>
+    return <p className="py-8 text-center text-xs text-muted">{empty ?? 'Sin datos'}</p>
   }
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-surface-3 text-[11px] uppercase tracking-wide text-gray-500">
+          <tr className="border-b border-surface-3 text-[11px] text-muted">
             {columns.map((column) => (
               <th
                 key={column.key}
@@ -47,7 +47,7 @@ export function SimpleTable<T>({
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  className={`px-3 py-2 text-gray-300 ${alignClass(column.align)}`}
+                  className={`px-3 py-2 text-muted ${alignClass(column.align)}`}
                 >
                   {column.render
                     ? column.render(row)

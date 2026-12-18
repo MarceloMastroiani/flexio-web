@@ -4,6 +4,7 @@ import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
 import type { Customer } from '../types'
 import { Button } from '../components/ui/Button'
+import { TrashButton } from '../components/ui/TrashButton'
 import { Field, Input } from '../components/ui/Input'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
 import { Modal } from '../components/ui/Modal'
@@ -108,30 +109,31 @@ export default function Customers() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((c) => (
-            <Card key={c.id} className="flex items-center gap-3 p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-950/60 text-sm font-semibold text-brand-300">
-                {initials(c.name)}
+            <Card key={c.id} className="relative flex flex-col gap-3 p-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-950 text-sm font-semibold text-field">
+                  {initials(c.name)}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{c.name}</p>
+                  <p className="truncate text-xs text-muted">
+                    {[c.phone, c.email].filter(Boolean).join(' · ') || 'Sin contacto'}
+                  </p>
+                  {c.lastVisitAt && <p className="text-xs text-muted">Última visita {formatDateShort(c.lastVisitAt)}</p>}
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">{c.name}</p>
-                <p className="truncate text-xs text-gray-500">
-                  {[c.phone, c.email].filter(Boolean).join(' · ') || 'Sin contacto'}
-                  {c.lastVisitAt && ` · Últ. ${formatDateShort(c.lastVisitAt)}`}
-                </p>
-              </div>
-              <div className="flex gap-1">
+              <div className="flex flex-wrap gap-2 border-t border-line pt-3 pr-12">
                 <WhatsAppButton
                   phone={c.phone}
                   message={`Hola ${c.name}, te escribo de la peluquería.`}
                   compact
+                  quiet
                 />
-                <button onClick={() => openEdit(c)} className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white" title="Editar">
-                  ✏️
-                </button>
-                <button onClick={() => setDeleteTarget(c)} className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-rose-950/50 hover:text-rose-400" title="Eliminar">
-                  🗑
-                </button>
+                <Button type="button" size="sm" variant="plain" onClick={() => openEdit(c)} title="Editar">
+                  Editar
+                </Button>
               </div>
+              <TrashButton className="absolute right-3 bottom-3" label={`Eliminar a ${c.name}`} onClick={() => setDeleteTarget(c)} />
             </Card>
           ))}
         </div>

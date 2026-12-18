@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { useAuth } from '../lib/auth'
@@ -14,18 +15,49 @@ import type {
   Service,
 } from '../types'
 import { Button } from '../components/ui/Button'
+import { TrashButton } from '../components/ui/TrashButton'
 import { Field, Input, Select } from '../components/ui/Input'
-import { Badge, statusTone } from '../components/ui/Badge'
 import { WhatsAppButton } from '../components/ui/WhatsAppButton'
-import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
+import { ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
 import { Modal } from '../components/ui/Modal'
 import { formatDateLong, formatDateShort, formatMoney, formatTime, todayISO, STATUS_LABEL } from '../lib/format'
 import {
   MAX_APPOINTMENT_SLOTS,
   isExtendableStatus,
-  isFinalStatus,
   nextStatusOptions,
 } from '../lib/appointments'
+
+const STATUS_WASH: Record<AppointmentStatus, string> = {
+  PENDING: 'border-[#e2cf9a] bg-[linear-gradient(50deg,#f4e7c8_0%,#fbfcfb_46%)]',
+  CONFIRMED: 'border-[#b7d4cd] bg-[linear-gradient(50deg,#d7ebe4_0%,#fbfcfb_46%)]',
+  COMPLETED: 'border-[#9dceb0] bg-[linear-gradient(50deg,#c5e4d2_0%,#fbfcfb_46%)]',
+  CANCELLED: 'border-[#e2b2aa] bg-[linear-gradient(50deg,#f6d2cb_0%,#fbfcfb_46%)]',
+}
+
+const STATUS_RULE: Record<AppointmentStatus | 'ALL', string> = {
+  ALL: 'border-b-line',
+  PENDING: 'border-b-[#c4a056]',
+  CONFIRMED: 'border-b-[#3d8f7a]',
+  COMPLETED: 'border-b-[#1e7a45]',
+  CANCELLED: 'border-b-[#c0392b]',
+}
+
+const STATUS_OPTION: Record<AppointmentStatus, string> = {
+  PENDING: 'bg-[#f4e7c8] text-[#6b4e12]',
+  CONFIRMED: 'bg-[#e7f2ef] text-[#123f3a]',
+  COMPLETED: 'bg-[#e5f2ea] text-[#1e4d32]',
+  CANCELLED: 'bg-[#f8e8e4] text-[#6e2424]',
+}
+
+type BoardView = 'list' | 'grid'
+
+function readBoardView(): BoardView {
+  try {
+    return localStorage.getItem('flexio.turnos.view') === 'grid' ? 'grid' : 'list'
+  } catch {
+    return 'list'
+  }
+}
 
 const STATUS_FILTERS: { value: AppointmentStatus | 'ALL'; label: string }[] = [
   { value: 'ALL', label: 'Todos' },
@@ -38,7 +70,16 @@ const STATUS_FILTERS: { value: AppointmentStatus | 'ALL'; label: string }[] = [
 export default function Appointments() {
   const { toast } = useToast()
   const { isAdmin } = useAuth()
+  const [params, setParams] = useSearchParams()
   const [createOpen, setCreateOpen] = useState(false)
+
+  useEffect(() => {
+    if (!isAdmin || params.get('nuevo') !== '1') return
+    setCreateOpen(true)
+    const next = new URLSearchParams(params)
+    next.delete('nuevo')
+    setParams(next, { replace: true })
+  }, [isAdmin, params, setParams])
   const [deleteTarget, setDeleteTarget] = useState<Appointment | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [assignTarget, setAssignTarget] = useState<Appointment | null>(null)
@@ -54,6 +95,16 @@ export default function Appointments() {
   const [debouncedQ, setDebouncedQ] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
+  const [view, setView] = useState<BoardView>(readBoardView)
+
+  function chooseView(next: BoardView) {
+    setView(next)
+    try {
+      localStorage.setItem('flexio.turnos.view', next)
+    } catch {
+      /* la vista sigue valiendo para esta sesión */
+    }
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -126,128 +177,161 @@ export default function Appointments() {
         actions={isAdmin ? <Button onClick={() => setCreateOpen(true)}>+ Nuevo turno</Button> : undefined}
       />
 
-      {/* Filtros */}
-      <div className="mb-4 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1 rounded-lg border border-surface-3 bg-surface-1 p-1">
-            {STATUS_FILTERS.map((s) => (
+      <section className="mb-5 rounded-2xl border border-line bg-paper p-4">
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+          <div>
+            <p className="mb-2 text-xs font-medium text-muted">Estado</p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estado">
+              {STATUS_FILTERS.map((s) => (
+                <button
+                  key={s.value}
+                  type="button"
+                  onClick={() => {
+                    setStatus(s.value)
+                    setPage(1)
+                  }}
+                  className={`h-8 rounded-lg border-b-1 px-3 text-xs font-semibold transition-colors ${STATUS_RULE[s.value]} ${
+                    status === s.value ? 'bg-field text-sheet' : 'bg-surface-2 text-ink hover:bg-[#dce7e3]'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-medium text-muted">Día</p>
+            <div className="flex items-center gap-1.5">
               <button
-                key={s.value}
+                type="button"
                 onClick={() => {
-                  setStatus(s.value)
+                  setShowAll(false)
+                  setDateFilter(todayISO())
                   setPage(1)
                 }}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                  status === s.value ? 'bg-brand-600 text-white' : 'text-gray-400 hover:text-white'
+                className={`h-10 shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                  !showAll && dateFilter === todayISO() ? 'bg-field text-sheet' : 'bg-surface-2 text-ink hover:bg-[#dce7e3]'
                 }`}
               >
-                {s.label}
+                Hoy
               </button>
-            ))}
-          </div>
-          <div className="ml-auto flex items-center gap-1 rounded-lg border border-surface-3 bg-surface-1 p-1">
-            <button
-              onClick={() => {
-                setShowAll(false)
-                setDateFilter(todayISO())
-                setPage(1)
-              }}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                !showAll ? 'bg-brand-600 text-white' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Hoy
-            </button>
-            <button
-              onClick={() => {
-                setShowAll(true)
-                setPage(1)
-              }}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                showAll ? 'bg-brand-600 text-white' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              Todos los días
-            </button>
+              <div className="w-40 shrink-0">
+                <Input
+                  type="date"
+                  aria-label="Fecha"
+                  value={showAll ? '' : dateFilter}
+                  disabled={showAll}
+                  onChange={(e) => {
+                    setDateFilter(e.target.value)
+                    setShowAll(false)
+                    setPage(1)
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAll(true)
+                  setPage(1)
+                }}
+                className={`h-10 shrink-0 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                  showAll ? 'bg-field text-sheet' : 'bg-surface-2 text-ink hover:bg-[#dce7e3]'
+                }`}
+              >
+                Todos los días
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end gap-2">
-          <Input
-            type="date"
-            value={showAll ? '' : dateFilter}
-            disabled={showAll}
-            onChange={(e) => {
-              setDateFilter(e.target.value)
-              setShowAll(false)
-              setPage(1)
-            }}
-            className="w-44"
-          />
+        <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-4">
           {isAdmin && (
+            <Field label="Empleado" className="min-w-40 flex-1">
+              <Select
+                value={employeeId}
+                onChange={(e) => {
+                  setEmployeeId(e.target.value)
+                  setPage(1)
+                }}
+              >
+                <option value="">Todos</option>
+                {(employees.data ?? []).map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label="Servicio" className="min-w-40 flex-1">
             <Select
-              value={employeeId}
+              value={serviceFilter}
               onChange={(e) => {
-                setEmployeeId(e.target.value)
+                setServiceFilter(e.target.value)
                 setPage(1)
               }}
-              className="w-48"
             >
-              <option value="">Todos los empleados</option>
-              {(employees.data ?? []).map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.name}
+              <option value="">Todos</option>
+              <option value="none">Sin servicio</option>
+              {(services.data ?? []).map((svc) => (
+                <option key={svc.id} value={svc.id}>
+                  {svc.name}
                 </option>
               ))}
             </Select>
-          )}
-          <Select
-            value={serviceFilter}
-            onChange={(e) => {
-              setServiceFilter(e.target.value)
-              setPage(1)
-            }}
-            className="w-48"
-          >
-            <option value="">Todos los servicios</option>
-            <option value="none">Sin servicio</option>
-            {(services.data ?? []).map((svc) => (
-              <option key={svc.id} value={svc.id}>
-                {svc.name}
-              </option>
-            ))}
-          </Select>
-          <Input
-            placeholder="Buscar cliente (nombre o teléfono)…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="w-64"
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setStatus('ALL')
-              setEmployeeId('')
-              setServiceFilter('')
-              setQ('')
-              setShowAll(false)
-              setDateFilter(todayISO())
-              setPage(1)
-              setPageSize(20)
-            }}
-          >
-            Limpiar filtros
-          </Button>
+          </Field>
+          <Field label="Cliente" className="min-w-48 flex-1">
+            <Input
+              placeholder="Nombre o teléfono"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </Field>
+          <div className="flex min-w-36 flex-1 items-end">
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                setStatus('ALL')
+                setEmployeeId('')
+                setServiceFilter('')
+                setQ('')
+                setShowAll(false)
+                setDateFilter(todayISO())
+                setPage(1)
+                setPageSize(20)
+              }}
+            >
+              Limpiar filtros
+            </Button>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="mb-3 flex items-center justify-between text-xs text-gray-500">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>
           {total} turno{total === 1 ? '' : 's'}
           {showAll ? ' (todos los días)' : ` del ${dateFilter}`}
+          {appointments.loading && ' · Actualizando…'}
         </span>
-        {appointments.loading && <span>Actualizando…</span>}
+        <div className="flex items-center gap-1 rounded-xl border border-line bg-paper p-1" role="group" aria-label="Vista de turnos">
+          <button
+            type="button"
+            aria-pressed={view === 'list'}
+            onClick={() => chooseView('list')}
+            className={`h-8 rounded-lg px-3 text-xs font-semibold ${view === 'list' ? 'bg-field text-sheet' : 'text-ink hover:bg-surface-2'}`}
+          >
+            Lista
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === 'grid'}
+            onClick={() => chooseView('grid')}
+            className={`h-8 rounded-lg px-3 text-xs font-semibold ${view === 'grid' ? 'bg-field text-sheet' : 'text-ink hover:bg-surface-2'}`}
+          >
+            Tarjetas
+          </button>
+        </div>
       </div>
 
       {appointments.loading && !appointments.data ? (
@@ -279,83 +363,22 @@ export default function Appointments() {
         />
       ) : (
         <>
-          <div className="space-y-2">
+          <div className={view === 'grid' ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),18rem))] justify-start gap-3' : 'space-y-3'}>
             {items.map((a) => (
-              <Card key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="flex w-24 flex-col">
-                  <span className="text-sm font-semibold text-white">{formatTime(a.startsAt)}</span>
-                  <span className="text-[11px] text-gray-500">
-                    {formatDateShort(a.startsAt)} · {durationLabel(a)}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-medium text-white">{a.customer.name}</p>
-                    <Badge tone={statusTone[a.status]}>{STATUS_LABEL[a.status]}</Badge>
-                  </div>
-                  <p className="truncate text-xs text-gray-500">
-                    {a.employee.name}
-                    {a.service ? ` · ${a.service.name}` : ' · Sin servicio'}
-                    {a.notes ? ` · ${a.notes}` : ''}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <WhatsAppButton
-                    phone={a.customer.phone}
-                    message={`Hola ${a.customer.name}, te escribo de la peluquería por tu turno del ${formatDateLong(a.startsAt)} a las ${formatTime(a.startsAt)}.`}
-                  />
-                  <button
-                    onClick={() => setAssignTarget(a)}
-                    disabled={a.status === 'CANCELLED'}
-                    className="h-8 rounded-lg border border-surface-3 px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-surface-2 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                    title={
-                      a.status === 'CANCELLED'
-                        ? 'No se puede asignar servicio a un turno cancelado'
-                        : 'Asignar servicio'
-                    }
-                  >
-                    ✂️ Servicio
-                  </button>
-                  <button
-                    onClick={() => setExtendTarget(a)}
-                    disabled={!isExtendableStatus(a.status)}
-                    className="h-8 rounded-lg border border-surface-3 px-2.5 text-xs font-medium text-gray-300 transition-colors hover:bg-surface-2 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                    title={
-                      isExtendableStatus(a.status)
-                        ? 'Extender turno'
-                        : 'Solo los turnos pendientes o confirmados se pueden extender'
-                    }
-                  >
-                    ⏱ Extender
-                  </button>
-                  {isFinalStatus(a.status) ? (
-                    <span className="px-2 text-[11px] text-gray-600">Estado final</span>
-                  ) : (
-                    <Select
-                      value={a.status}
-                      onChange={(e) => void updateStatus(a, e.target.value as AppointmentStatus)}
-                      className="h-8 w-36 text-xs"
-                    >
-                      {nextStatusOptions(a.status).map((s) => (
-                        <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-                      ))}
-                    </Select>
-                  )}
-                  {isAdmin && (
-                    <button
-                      onClick={() => setDeleteTarget(a)}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-rose-950/50 hover:text-rose-400"
-                      title="Eliminar"
-                    >
-                      🗑
-                    </button>
-                  )}
-                </div>
-              </Card>
+              <AppointmentCard
+                key={a.id}
+                appointment={a}
+                layout={view}
+                isAdmin={isAdmin}
+                onAssign={() => setAssignTarget(a)}
+                onExtend={() => setExtendTarget(a)}
+                onDelete={() => setDeleteTarget(a)}
+                onStatus={(status) => void updateStatus(a, status)}
+              />
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <div className="flex items-center gap-2">
               <span>Por página</span>
               <Select
@@ -426,6 +449,103 @@ export default function Appointments() {
         message={`¿Eliminar el turno de ${deleteTarget?.customer.name}? Esta acción no se puede deshacer.`}
       />
     </div>
+  )
+}
+
+function AppointmentCard({
+  appointment: a,
+  layout,
+  isAdmin,
+  onAssign,
+  onExtend,
+  onDelete,
+  onStatus,
+}: {
+  appointment: Appointment
+  layout: BoardView
+  isAdmin: boolean
+  onAssign: () => void
+  onExtend: () => void
+  onDelete: () => void
+  onStatus: (status: AppointmentStatus) => void
+}) {
+  const square = layout === 'grid'
+  const message = `Hola ${a.customer.name}, te escribo de la peluquería por tu turno del ${formatDateLong(a.startsAt)} a las ${formatTime(a.startsAt)}.`
+
+  return (
+    <article className={`relative flex flex-col overflow-hidden rounded-2xl border ${STATUS_WASH[a.status]} ${square ? 'aspect-square' : ''}`}>
+      {isAdmin && (
+        <TrashButton className="absolute top-3 right-3 z-10" label={`Eliminar turno de ${a.customer.name}`} onClick={onDelete} />
+      )}
+      <div className={square
+        ? `min-h-0 flex-1 py-4 pl-4 ${isAdmin ? 'pr-14' : 'pr-4'}`
+        : `grid gap-3 py-3.5 pl-4 sm:grid-cols-[5.5rem_minmax(0,1fr)] ${isAdmin ? 'pr-14' : 'pr-4'}`}
+      >
+        <div>
+          <p className={`font-semibold tabular-nums leading-none tracking-tight text-ink ${square ? 'text-2xl' : 'text-lg'}`}>{formatTime(a.startsAt)}</p>
+          <p className="mt-1.5 text-[11px] text-muted">{formatDateShort(a.startsAt)}</p>
+          <p className="text-[11px] text-muted">{durationLabel(a)}</p>
+        </div>
+        <div className={`min-w-0 ${square ? 'mt-3' : ''}`}>
+          <p className="truncate text-base font-semibold text-ink">{a.customer.name}</p>
+          <p className="mt-1 truncate text-sm text-muted">
+            {a.employee.name}
+            <span className="text-line"> · </span>
+            {a.service ? a.service.name : 'Sin servicio'}
+          </p>
+          {a.notes && <p className={`mt-1 text-sm text-ink ${square ? 'line-clamp-2' : ''}`}>{a.notes}</p>}
+        </div>
+      </div>
+      <div className={`mt-auto flex flex-wrap items-center gap-2 border-t border-line bg-paper px-3 py-2.5 ${square ? '' : 'px-4'}`}>
+        <WhatsAppButton phone={a.customer.phone} message={message} compact={square} quiet />
+        <Button
+          type="button"
+          size="sm"
+          variant="plain"
+          onClick={onAssign}
+          disabled={a.status === 'CANCELLED'}
+          title={a.status === 'CANCELLED' ? 'No se puede asignar servicio a un turno cancelado' : 'Asignar servicio'}
+        >
+          Servicio
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="plain"
+          onClick={onExtend}
+          disabled={!isExtendableStatus(a.status)}
+          title={isExtendableStatus(a.status) ? 'Extender turno' : 'Solo los turnos pendientes o confirmados se pueden extender'}
+        >
+          Extender
+        </Button>
+        {a.status === 'CANCELLED' ? (
+          <span className="inline-flex h-8 items-center gap-1.5 px-1 text-xs font-semibold text-ink">
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#c0392b]" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+            </svg>
+            Cancelado
+          </span>
+        ) : a.status === 'COMPLETED' ? (
+          <span className="inline-flex h-8 items-center gap-1.5 px-1 text-xs font-semibold text-ink">
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#1e7a45]" aria-hidden="true">
+              <path d="M5 12.5l4.2 4.2L19 7.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Completado
+          </span>
+        ) : (
+          <Select
+            aria-label={`Cambiar estado de ${a.customer.name}`}
+            value={a.status}
+            onChange={(e) => onStatus(e.target.value as AppointmentStatus)}
+            className="h-8 w-36 text-xs"
+          >
+            {nextStatusOptions(a.status).map((s) => (
+              <option key={s} value={s} className={STATUS_OPTION[s]}>{STATUS_LABEL[s]}</option>
+            ))}
+          </Select>
+        )}
+      </div>
+    </article>
   )
 }
 
@@ -539,7 +659,7 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
       </div>
 
       {forbidden && (
-        <div className="mt-3 rounded-lg border border-amber-800/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
+        <div className="mt-3 rounded-xl border border-[#e2cf9a] bg-[#f4e7c8] px-3 py-2 text-xs text-[#6b4e12]">
           Necesitás permisos de administrador para elegir cliente/empleado.
         </div>
       )}
@@ -576,7 +696,7 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
 
       {slots && slots.length > 0 && (
         <div className="mt-4">
-          <p className="mb-2 text-xs font-medium text-gray-400">Horarios disponibles:</p>
+          <p className="mb-2 text-xs font-medium text-muted">Horarios disponibles:</p>
           <div className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
             {slots.map((s, i) => (
               <button
@@ -584,7 +704,7 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
                 type="button"
                 onClick={() => setSelectedSlot(i)}
                 className={`rounded-lg border px-2 py-2 text-center text-xs font-medium transition-colors ${
-                  selectedSlot === i ? 'border-brand-500 bg-brand-600 text-white' : 'border-surface-3 bg-surface-0/50 text-gray-300 hover:bg-surface-2'
+                  selectedSlot === i ? 'border-brand-500 bg-brand-600 text-sheet' : 'border-line bg-surface-2 text-ink hover:bg-[#dce7e3]'
                 }`}
               >
                 {formatTime(s.start)}
@@ -592,7 +712,7 @@ function CreateAppointmentModal({ onClose, onCreated }: { onClose: () => void; o
             ))}
           </div>
           {selectedSlot !== null && slots[selectedSlot] && (
-            <p className="mt-2 text-xs text-gray-500">
+            <p className="mt-2 text-xs text-muted">
               Turno de {formatTime(slots[selectedSlot].start)} a{' '}
               {formatTime(
                 new Date(
@@ -653,7 +773,7 @@ function AssignServiceModal({ appointment, onClose, onSaved }: { appointment: Ap
         </>
       }
     >
-      <p className="mb-3 text-xs text-gray-500">
+      <p className="mb-3 text-xs text-muted">
         Turno de {appointment.customer.name} · {formatTime(appointment.startsAt)}
       </p>
       <Field
@@ -719,7 +839,7 @@ function ExtendModal({ appointment, onClose, onSaved }: { appointment: Appointme
         </>
       }
     >
-      <p className="mb-3 text-xs text-gray-500">
+      <p className="mb-3 text-xs text-muted">
         Turno de {appointment.customer.name}: {formatTime(appointment.startsAt)} a {formatTime(appointment.endsAt)} ({durationLabel(appointment)}).
         {isExtendableStatus(appointment.status)
           ? ' Elegí cuántos slots agregar.'
@@ -748,7 +868,7 @@ function ExtendModal({ appointment, onClose, onSaved }: { appointment: Appointme
       ) : (
         <>
           {extendable.data && extendable.data.maxExtraSlots > 0 && (
-            <p className="mb-2 text-[11px] text-gray-500">
+            <p className="mb-2 text-[11px] text-muted">
               Podés agregar hasta {extendable.data.maxExtraSlots} slot
               {extendable.data.maxExtraSlots === 1 ? '' : 's'} más.
             </p>
@@ -763,8 +883,8 @@ function ExtendModal({ appointment, onClose, onSaved }: { appointment: Appointme
                   onClick={() => setSlotsToAdd(n)}
                   className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                     slotsToAdd === n
-                      ? 'border-brand-500 bg-brand-600 text-white'
-                      : 'border-surface-3 bg-surface-0/50 text-gray-300 hover:bg-surface-2'
+                      ? 'border-brand-500 bg-brand-600 text-sheet'
+                      : 'border-line bg-surface-2 text-ink hover:bg-[#dce7e3]'
                   }`}
                 >
                   <span>

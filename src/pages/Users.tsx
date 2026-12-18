@@ -84,23 +84,23 @@ export default function Users() {
       ) : (
         <div className="space-y-2">
           {(users.data ?? []).map((u) => (
-            <Card key={u.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-3 text-sm font-semibold text-brand-300">
-                {u.email[0]?.toUpperCase()}
+            <Card key={u.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-950 text-sm font-semibold text-field">
+                  {u.email[0]?.toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{u.email}</p>
+                  <p className="text-xs text-muted">Creado el {formatDateShort(u.createdAt)}</p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-white">{u.email}</p>
-                <p className="text-xs text-gray-500">Creado el {formatDateShort(u.createdAt)}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {u.mustChangePassword && <Badge tone="amber">Cambio pendiente</Badge>}
+                <Badge tone={u.role === 'ADMIN' ? 'violet' : 'gray'}>{ROLE_LABEL[u.role]}</Badge>
+                <Button type="button" size="sm" variant="plain" onClick={() => setResetTarget(u)}>
+                  Restablecer
+                </Button>
               </div>
-              {u.mustChangePassword && <Badge tone="amber">Cambio pendiente</Badge>}
-              <Badge tone={u.role === 'ADMIN' ? 'violet' : 'gray'}>{ROLE_LABEL[u.role]}</Badge>
-              <button
-                onClick={() => setResetTarget(u)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white"
-                title="Restablecer contraseña"
-              >
-                🔑
-              </button>
             </Card>
           ))}
         </div>
@@ -118,7 +118,7 @@ export default function Users() {
         }
       >
         <form onSubmit={create} className="space-y-4">
-          <p className="rounded-lg border border-sky-800/60 bg-sky-950/30 px-3 py-2 text-xs text-sky-300">
+          <p className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-muted">
             Los empleados STAFF se crean desde la sección Empleados, junto con su disponibilidad.
           </p>
           <Field label="Email" required>
@@ -141,7 +141,7 @@ export default function Users() {
           </>
         }
       >
-        <p className="mb-4 text-xs text-gray-500">
+        <p className="mb-4 text-xs text-muted">
           Esta contraseña se muestra una sola vez. Compartila con el usuario; al ingresar deberá
           cambiarla.
         </p>

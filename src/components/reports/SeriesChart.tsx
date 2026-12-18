@@ -8,7 +8,7 @@ export interface ChartPoint {
 export function SeriesChart({
   points,
   height = 180,
-  color = '#9147ff',
+  color = '#123f3a',
   formatValue,
 }: {
   points: ChartPoint[]
@@ -19,7 +19,7 @@ export function SeriesChart({
   const gradientId = useId()
 
   if (points.length === 0) {
-    return <p className="py-10 text-center text-xs text-gray-500">Sin datos en el período</p>
+    return <p className="py-10 text-center text-xs text-muted">Sin datos en el período</p>
   }
 
   const max = Math.max(...points.map((p) => p.value), 1)
@@ -58,7 +58,7 @@ export function SeriesChart({
         />
         {n === 1 && <circle cx={50} cy={coords[0]!.y} r={1.5} fill={color} />}
       </svg>
-      <div className="mt-1 flex justify-between text-[10px] text-gray-500">
+      <div className="mt-1 flex justify-between text-[10px] text-muted">
         <span>{points[0]?.label}</span>
         <span>máx {formatValue ? formatValue(max) : max}</span>
         <span>{points[n - 1]?.label}</span>
