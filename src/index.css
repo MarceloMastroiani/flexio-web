@@ -1,43 +1,52 @@
 @import "tailwindcss";
+@import "./styles/fonts.css";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand-50: #f5f0ff;
-  --color-brand-100: #ede3ff;
-  --color-brand-200: #ddccff;
-  --color-brand-300: #c4a5ff;
-  --color-brand-400: #a97aff;
-  --color-brand-500: #9147ff;
-  --color-brand-600: #8226f5;
-  --color-brand-700: #7018d8;
-  --color-brand-800: #5e16b0;
-  --color-brand-900: #4e148f;
-  --color-brand-950: #2f0860;
+  --color-ink: #12211e;
+  --color-muted: #3e5c56;
+  --color-sheet: #f3f6f4;
+  --color-paper: #fbfcfb;
+  --color-line: #c5d5d0;
+  --color-field: #123f3a;
 
-  --color-surface-0: #0a0a0f;
-  --color-surface-1: #12121a;
-  --color-surface-2: #1a1a24;
-  --color-surface-3: #23232f;
+  --color-brand-50: #e7f2ef;
+  --color-brand-100: #d5e8e3;
+  --color-brand-200: #0d332f;
+  --color-brand-300: #1a524c;
+  --color-brand-400: #123f3a;
+  --color-brand-500: #1a524c;
+  --color-brand-600: #123f3a;
+  --color-brand-700: #0d332f;
+  --color-brand-800: #3e6b64;
+  --color-brand-900: #123f3a;
+  --color-brand-950: #e7f2ef;
 
-  --color-accent-rose: #fb7185;
-  --color-accent-amber: #fbbf24;
-  --color-accent-emerald: #34d399;
-  --color-accent-sky: #38bdf8;
+  --color-surface-0: #f3f6f4;
+  --color-surface-1: #fbfcfb;
+  --color-surface-2: #e7eeeb;
+  --color-surface-3: #c5d5d0;
+
+  --color-accent-rose: #6e2424;
+  --color-accent-amber: #6b4e12;
+  --color-accent-emerald: #1e4d32;
+  --color-accent-sky: #1a524c;
 }
-
-/*html,
-body,
-#root {
-  height: 100%;
-}*/
 
 body {
   margin: 0;
-  background-color: var(--color-surface-0);
-  color: #e5e7eb;
+  background-color: var(--color-sheet);
+  color: var(--color-ink);
   font-family: var(--font-sans);
+  color-scheme: light;
+  caret-color: var(--color-field);
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #1a524c;
+  color: var(--color-sheet);
 }
 
 ::-webkit-scrollbar {
@@ -48,14 +57,160 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-surface-3);
+  background: var(--color-line);
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2f2f40;
+  background: #3e6b64;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-surface-3) transparent;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+h1,
+h2 {
+  font-family: Petrona, serif;
+  letter-spacing: -0.02em;
+}
+
+:root {
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes motion-veil {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-veil-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes motion-sheet-in {
+  from { clip-path: inset(8% 5% 12% 5% round 16px); }
+  to { clip-path: inset(0 round 12px); }
+}
+
+@keyframes motion-sheet-out {
+  from { clip-path: inset(0 round 12px); }
+  to { clip-path: inset(6% 4% 14% 4% round 16px); opacity: 0; }
+}
+
+@keyframes motion-drop-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes motion-drop-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+
+@keyframes motion-drop-up-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes motion-drop-up-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(4px); }
+}
+
+@keyframes motion-toast-in {
+  from { clip-path: inset(0 0 0 100% round 12px); }
+  to { clip-path: inset(0 round 12px); }
+}
+
+@keyframes motion-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.motion-veil { animation: motion-veil 180ms var(--ease-settle) backwards; }
+.motion-veil-out { animation: motion-veil-out 120ms ease-in both; pointer-events: none; }
+.motion-sheet { animation: motion-sheet-in 220ms var(--ease-settle) backwards; }
+.motion-sheet-out { animation: motion-sheet-out 140ms ease-in both; pointer-events: none; }
+.motion-drop { transform-origin: top center; animation: motion-drop-in 180ms var(--ease-settle) backwards; }
+.motion-drop-out { transform-origin: top center; animation: motion-drop-out 120ms ease-in both; pointer-events: none; }
+.motion-drop-up { transform-origin: bottom center; animation: motion-drop-up-in 180ms var(--ease-settle) backwards; }
+.motion-drop-up-out { transform-origin: bottom center; animation: motion-drop-up-out 120ms ease-in both; pointer-events: none; }
+.motion-toast { animation: motion-toast-in 220ms var(--ease-settle) backwards; }
+
+.motion-fade-in { animation: motion-fade 380ms linear both; }
+.motion-fade-in-short { animation-duration: 160ms; }
+
+.report-tab { position: relative; }
+.report-tab::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: -1px;
+  height: 2px;
+  background: #123f3a;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 180ms var(--ease-settle);
+}
+.report-tab.is-on::after { transform: scaleX(1); }
+
+button:not(:disabled),
+a[href],
+summary,
+select,
+[role="option"],
+[role="button"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-settle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-veil,
+  .motion-sheet,
+  .motion-drop,
+  .motion-drop-up,
+  .motion-toast,
+  .shell-scrim {
+    animation: motion-fade 120ms linear both !important;
+  }
+
+  .motion-veil-out,
+  .motion-sheet-out,
+  .motion-drop-out,
+  .motion-drop-up-out,
+  .shell-scrim.is-leaving {
+    animation: motion-fade-out 100ms linear both !important;
+    pointer-events: none;
+  }
+
+  .shell-aside,
+  .motion-chevron,
+  .shell-icon,
+  .shell-link,
+  .report-tab::after {
+    transition: none !important;
+  }
+
+  .shell-link.is-active .shell-icon {
+    transform: none;
+  }
+
+  .motion-fade-in {
+    animation: motion-fade 120ms linear both !important;
+  }
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
 }

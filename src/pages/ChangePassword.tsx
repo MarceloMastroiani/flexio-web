@@ -47,19 +47,12 @@ export default function ChangePassword() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-0 px-4">
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 h-96 w-[42rem] -translate-x-1/2 rounded-full bg-brand-700/20 blur-[120px]" />
-      </div>
-
+    <div className="flex min-h-screen items-center justify-center bg-sheet px-4">
       <div className="relative w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-2xl shadow-lg shadow-brand-900/50">
-            🔐
-          </div>
+        <div className="mb-8 text-center">
           <div>
-            <h1 className="text-xl font-bold text-white">Cambiar contraseña</h1>
-            <p className="mt-1 text-sm text-gray-500">
+            <h1 className="text-3xl font-medium text-ink">Cambiar contraseña</h1>
+            <p className="mt-1 text-sm text-muted">
               {user?.email ?? 'Tu cuenta'} tiene una contraseña temporal.
             </p>
           </div>
@@ -67,9 +60,9 @@ export default function ChangePassword() {
 
         <form
           onSubmit={onSubmit}
-          className="rounded-2xl border border-surface-3 bg-surface-1/90 p-6 shadow-2xl backdrop-blur"
+          className="rounded-xl border border-line bg-paper p-6"
         >
-          <p className="mb-4 rounded-lg border border-amber-800/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
+          <p className="mb-4 rounded-xl border border-[#e2cf9a] bg-[#f4e7c8] px-3 py-2 text-xs text-[#6b4e12]">
             Para continuar tenés que elegir una contraseña nueva de al menos 8 caracteres.
           </p>
           <div className="space-y-4">
@@ -104,20 +97,16 @@ export default function ChangePassword() {
               />
             </Field>
             {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-950/50 px-3 py-2 text-xs text-rose-300">
+              <div className="rounded-xl border border-[#e2b2aa] bg-[#f8e8e4] px-3 py-2 text-xs text-[#6e2424]">
                 {error}
               </div>
             )}
             <Button type="submit" loading={submitting} className="w-full">
               Guardar contraseña
             </Button>
-            <button
-              type="button"
-              onClick={logout}
-              className="w-full text-center text-xs text-gray-500 transition-colors hover:text-gray-300"
-            >
+            <Button type="button" variant="secondary" className="w-full" onClick={logout}>
               Cerrar sesión
-            </button>
+            </Button>
           </div>
         </form>
       </div>

@@ -4,6 +4,7 @@ import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
 import type { DayAvailability, Employee } from '../types'
 import { Button } from '../components/ui/Button'
+import { TrashButton } from '../components/ui/TrashButton'
 import { Field, Input } from '../components/ui/Input'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
 import { Modal } from '../components/ui/Modal'
@@ -161,26 +162,26 @@ export default function Employees() {
           {(employees.data ?? []).map((e) => {
             const totalRanges = Object.values(e.availability ?? {}).reduce((acc, r) => acc + (r?.length ?? 0), 0)
             return (
-              <Card key={e.id} className="flex items-center gap-3 p-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-950/60 text-sm font-semibold text-brand-300">
-                  {e.name[0]?.toUpperCase()}
+              <Card key={e.id} className="relative flex flex-col gap-3 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-950 text-sm font-semibold text-field">
+                    {e.name[0]?.toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink">{e.name}</p>
+                    <p className="text-xs text-muted">
+                      Turnos de {e.slotMinutes ?? 30} min ·{' '}
+                      {totalRanges > 0 ? `${totalRanges} franjas semanales` : 'Sin disponibilidad'}
+                    </p>
+                    {e.email && <p className="truncate text-xs text-muted">{e.email}</p>}
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-white">{e.name}</p>
-                  <p className="text-xs text-gray-500">
-                    Turnos de {e.slotMinutes ?? 30} min ·{' '}
-                    {totalRanges > 0 ? `${totalRanges} franjas semanales` : 'Sin disponibilidad'}
-                  </p>
-                  {e.email && <p className="truncate text-[11px] text-gray-600">{e.email}</p>}
+                <div className="flex flex-wrap gap-2 border-t border-line pt-3 pr-12">
+                  <Button type="button" size="sm" variant="plain" onClick={() => openEdit(e)} title="Editar">
+                    Editar
+                  </Button>
                 </div>
-                <div className="flex gap-1">
-                  <button onClick={() => openEdit(e)} className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white" title="Editar">
-                    ✏️
-                  </button>
-                  <button onClick={() => setDeleteTarget(e)} className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-rose-950/50 hover:text-rose-400" title="Eliminar">
-                    🗑
-                  </button>
-                </div>
+                <TrashButton className="absolute right-3 bottom-3" label={`Eliminar a ${e.name}`} onClick={() => setDeleteTarget(e)} />
               </Card>
             )
           })}
@@ -216,7 +217,7 @@ export default function Employees() {
           </>
         }
       >
-        <p className="mb-4 text-xs text-gray-500">
+        <p className="mb-4 text-xs text-muted">
           Compartí estos datos con el empleado. Al ingresar por primera vez, el sistema le pedirá
           que cambie la contraseña temporal.
         </p>
@@ -343,21 +344,17 @@ function EmployeeModal({
         </Field>
 
         <div>
-          <p className="mb-2 text-xs font-medium text-gray-400">Disponibilidad semanal</p>
+          <p className="mb-2 text-xs font-medium text-muted">Disponibilidad semanal</p>
           <div className="space-y-2">
             {DAYS.map((d) => (
               <div key={d.key} className="rounded-lg border border-surface-3 bg-surface-0/50 p-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-gray-300">{d.label}</span>
-                  <button
-                    type="button"
-                    onClick={() => addRange(d.key)}
-                    className="rounded px-2 py-1 text-[11px] font-medium text-brand-300 hover:bg-brand-950/50"
-                  >
+                  <span className="text-xs font-medium text-muted">{d.label}</span>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => addRange(d.key)}>
                     + Horario
-                  </button>
+                  </Button>
                 </div>
-                {avail[d.key].length === 0 && <p className="mt-1 text-[11px] text-gray-600">No trabaja</p>}
+                {avail[d.key].length === 0 && <p className="mt-1 text-[11px] text-muted">No trabaja</p>}
                 <div className="mt-1.5 space-y-1.5">
                   {avail[d.key].map((r, i) => (
                     <div key={i} className="flex items-center gap-2">
@@ -365,22 +362,16 @@ function EmployeeModal({
                         type="time"
                         value={r.start}
                         onChange={(e) => setRange(d.key, i, 'start', e.target.value)}
-                        className="h-8 w-28 rounded-lg border border-surface-3 bg-surface-1 px-2 text-xs text-gray-200 outline-none focus:border-brand-500"
+                        className="h-8 w-28 rounded-lg border border-surface-3 bg-surface-1 px-2 text-xs text-ink outline-none focus:border-brand-500"
                       />
-                      <span className="text-xs text-gray-500">a</span>
+                      <span className="text-xs text-muted">a</span>
                       <input
                         type="time"
                         value={r.end}
                         onChange={(e) => setRange(d.key, i, 'end', e.target.value)}
-                        className="h-8 w-28 rounded-lg border border-surface-3 bg-surface-1 px-2 text-xs text-gray-200 outline-none focus:border-brand-500"
+                        className="h-8 w-28 rounded-lg border border-surface-3 bg-surface-1 px-2 text-xs text-ink outline-none focus:border-brand-500"
                       />
-                      <button
-                        type="button"
-                        onClick={() => removeRange(d.key, i)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-500 hover:bg-rose-950/50 hover:text-rose-400"
-                      >
-                        ✕
-                      </button>
+                      <TrashButton label={`Quitar horario del ${d.label}`} onClick={() => removeRange(d.key, i)} />
                     </div>
                   ))}
                 </div>

@@ -4,6 +4,7 @@ import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
 import type { Service } from '../types'
 import { Button } from '../components/ui/Button'
+import { TrashButton } from '../components/ui/TrashButton'
 import { Field, Input } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
 import { Card, ConfirmDialog, EmptyState, PageHeader, Spinner } from '../components/ui/Feedback'
@@ -99,38 +100,31 @@ export default function Services() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {(services.data ?? []).map((s) => (
-            <Card key={s.id} className={`flex items-center gap-4 p-4 ${s.active ? '' : 'opacity-70'}`}>
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-950/60 text-lg">✂️</div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">{s.name}</p>
-                <Badge tone={s.active ? 'emerald' : 'gray'}>{s.active ? 'Activo' : 'Inactivo'}</Badge>
+            <Card key={s.id} className={`relative flex flex-col gap-3 p-4 ${s.active ? '' : 'opacity-70'}`}>
+              <div className="flex items-start justify-between gap-3 pr-10">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{s.name}</p>
+                  <div className="mt-1.5">
+                    <Badge tone={s.active ? 'emerald' : 'gray'}>{s.active ? 'Activo' : 'Inactivo'}</Badge>
+                  </div>
+                </div>
+                <span className="text-sm font-semibold tabular-nums text-ink">{formatMoney(s.price)}</span>
               </div>
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-sm font-bold text-brand-300">{formatMoney(s.price)}</span>
-                <div className="flex gap-1">
-                  <button
-                    onClick={() => openEdit(s)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white"
-                    title="Editar"
-                  >
-                    ✏️
-                  </button>
-                  <button
+              <div className="flex flex-wrap gap-2 border-t border-line pt-3 pr-12">
+                  <Button type="button" size="sm" variant="plain" onClick={() => openEdit(s)} title="Editar">
+                    Editar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="plain"
                     onClick={() => void toggleActive(s)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-surface-2 hover:text-white"
                     title={s.active ? 'Desactivar' : 'Activar'}
                   >
-                    {s.active ? '⏸' : '▶️'}
-                  </button>
-                  <button
-                    onClick={() => setDeleteTarget(s)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-xs text-gray-400 hover:bg-rose-950/50 hover:text-rose-400"
-                    title="Eliminar"
-                  >
-                    🗑
-                  </button>
-                </div>
+                    {s.active ? 'Pausa' : 'Activar'}
+                  </Button>
               </div>
+              <TrashButton className="absolute right-3 bottom-3" label={`Eliminar ${s.name}`} onClick={() => setDeleteTarget(s)} />
             </Card>
           ))}
         </div>
@@ -154,7 +148,7 @@ export default function Services() {
           <Field label="Precio ($)" required>
             <Input type="number" min={0} step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
           </Field>
-          <label className="flex items-center gap-2 text-xs text-gray-300">
+          <label className="flex items-center gap-2 text-xs text-muted">
             <input
               type="checkbox"
               checked={form.active}

@@ -96,13 +96,12 @@ export default function Booking() {
     return (
       <BookingShell>
         <Card className="mx-auto max-w-md p-8 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-950/60 text-3xl">✅</div>
-          <h2 className="text-lg font-bold text-white">¡Turno reservado!</h2>
-          <p className="mt-2 text-sm text-gray-400">
-            Te esperamos el <span className="font-semibold text-white">{formatDateLong(done.startsAt)}</span> a las{' '}
+          <h2 className="text-lg font-medium text-ink">Turno reservado</h2>
+          <p className="mt-2 text-sm text-muted">
+            Te esperamos el <span className="font-semibold text-ink">{formatDateLong(done.startsAt)}</span> a las{' '}
             <span className="font-semibold text-brand-300">{done.time}</span>
           </p>
-          {done.employee && <p className="mt-1 text-xs text-gray-500">Con {done.employee}</p>}
+          {done.employee && <p className="mt-1 text-xs text-muted">Con {done.employee}</p>}
           <Button onClick={reset} variant="secondary" className="mt-6">
             Hacer otra reserva
           </Button>
@@ -110,7 +109,7 @@ export default function Booking() {
             to="/mi-turno"
             className="mt-3 block text-xs font-medium text-brand-300 hover:text-brand-200"
           >
-            Gestionar mi turno →
+            Gestionar mi turno
           </Link>
         </Card>
       </BookingShell>
@@ -123,11 +122,8 @@ export default function Booking() {
   return (
     <BookingShell>
       <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-2xl shadow-lg shadow-brand-900/50">
-          💇
-        </div>
-        <h2 className="text-2xl font-bold text-white">Reservá tu turno</h2>
-        <p className="mt-1 text-sm text-gray-500">{greeting()}! Elegí el profesional y el horario.</p>
+        <h2 className="text-3xl font-medium text-ink">Reservá tu turno</h2>
+        <p className="mt-1 text-sm text-muted">{greeting()}. Elegí el profesional y el horario.</p>
       </div>
 
       <Card className="mx-auto max-w-2xl p-6">
@@ -153,7 +149,7 @@ export default function Booking() {
 
         {slots && slots.length > 0 && (
           <div className="mt-6">
-            <p className="mb-2 text-sm font-semibold text-white">Elegí el horario</p>
+            <p className="mb-2 text-sm font-semibold text-ink">Elegí el horario</p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {slots.map((s, i) => (
                 <button
@@ -161,7 +157,7 @@ export default function Booking() {
                   type="button"
                   onClick={() => setSelectedSlot(i)}
                   className={`rounded-lg border px-2 py-2 text-center text-xs font-medium transition-colors ${
-                    selectedSlot === i ? 'border-brand-500 bg-brand-600 text-white' : 'border-surface-3 bg-surface-0/50 text-gray-300 hover:bg-surface-2'
+                    selectedSlot === i ? 'border-brand-500 bg-brand-600 text-sheet' : 'border-line bg-surface-2 text-ink hover:bg-[#dce7e3]'
                   }`}
                 >
                   {formatTime(s.start)}
@@ -218,10 +214,10 @@ export default function Booking() {
 
       {services.data && services.data.length > 0 && (
         <div className="mx-auto mt-8 max-w-2xl">
-          <p className="mb-3 text-center text-xs uppercase tracking-wide text-gray-500">Nuestros servicios</p>
+          <p className="mb-3 text-center text-sm text-muted">Servicios</p>
           <div className="flex flex-wrap justify-center gap-2">
             {(services.data ?? []).map((s) => (
-              <span key={s.id} className="rounded-full border border-surface-3 bg-surface-1 px-3 py-1.5 text-xs text-gray-300">
+              <span key={s.id} className="rounded-full border border-surface-3 bg-surface-1 px-3 py-1.5 text-xs text-muted">
                 {s.name} · {formatMoney(s.price)}
               </span>
             ))}
@@ -234,19 +230,14 @@ export default function Booking() {
 
 function BookingShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative min-h-screen overflow-hidden bg-surface-0 px-4 py-10">
-      <div className="pointer-events-none fixed inset-0">
-        <div className="absolute -top-32 left-1/2 h-80 w-[36rem] -translate-x-1/2 rounded-full bg-brand-700/20 blur-[120px]" />
-        <div className="absolute bottom-0 right-0 h-64 w-64 rounded-full bg-brand-900/25 blur-[100px]" />
-      </div>
-      <div className="relative mx-auto max-w-3xl">
+    <div className="min-h-screen bg-sheet px-4 py-10">
+      <div className="mx-auto max-w-3xl">
         <div className="mb-8 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-sm">💇</span>
-            <span className="text-sm font-bold text-white">Flexio</span>
-          </div>
-          <Link to="/mi-turno" className="text-xs font-medium text-gray-400 hover:text-white">
-            Mi turno →
+          <Link to="/" className="font-[Petrona] text-2xl font-medium text-ink">
+            Flexio
+          </Link>
+          <Link to="/mi-turno" className="text-sm font-medium text-field hover:underline">
+            Mi turno
           </Link>
         </div>
         {children}
