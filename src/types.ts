@@ -119,6 +119,30 @@ export interface PublicAppointmentItem {
   cancellable: boolean
 }
 
+export interface BookingVerificationRequest {
+  name: string
+  phone: string
+  email: string
+  employeeId: string
+  startsAt: string
+  notes?: string
+  captchaToken?: string
+  website?: string
+}
+
+export interface BookingVerificationResponse {
+  message: string
+  expiresAt: string
+}
+
+export interface VerifiedAppointment {
+  id: string
+  startsAt: string
+  endsAt: string
+  employeeName: string
+  status: AppointmentStatus
+}
+
 export interface AuthUser {
   userId: string
   email: string

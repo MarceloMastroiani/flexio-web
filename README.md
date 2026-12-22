@@ -33,6 +33,7 @@ src/
 │   └── layout/     # Sidebar, topbar, rutas protegidas
 └── pages/
     ├── Booking.tsx      # reserva pública (sin login, sin elegir servicio)
+    ├── ConfirmBooking.tsx # confirmación de reserva desde el email (/confirmar-turno?token=...)
     ├── Login.tsx
     ├── Dashboard.tsx
     ├── Appointments.tsx # crear turno, asignar servicio, extender turno
@@ -49,11 +50,22 @@ src/
 1. `GET /public/employees` → lista de profesionales.
 2. El cliente elige profesional y fecha.
 3. `GET /appointments/available?employeeId&date` → slots libres (según `slotMinutes` del empleado).
-4. El cliente ingresa nombre + teléfono (y opcionalmente email y notas). El nombre admite hasta 100 caracteres y las notas hasta 500.
-5. `POST /public/appointments` → crea/encuentra el cliente por teléfono y crea el turno (siempre de 1 slot; no se envía `durationMinutes`).
-6. Si se ingresó un email, la API envía la confirmación del turno de forma no bloqueante.
+4. El cliente ingresa nombre, teléfono y **email obligatorio** (más notas opcionales). El nombre admite hasta 100 caracteres y las notas hasta 500.
+5. `POST /public/appointments` → responde `202 { message, expiresAt }` y envía un email con un enlace de verificación. **Todavía no crea el cliente ni el turno** (siempre será de 1 slot; no se envía `durationMinutes`). La respuesta es uniforme exista o no el contacto.
+6. La pantalla muestra “Revisá tu email” con el destinatario y el vencimiento del enlace.
+7. El email apunta a `/confirmar-turno?token=...`. Esa página pide **Confirmar turno** y recién ahí llama a `POST /public/appointments/verify` con `{ token }`.
+8. Si el token es válido, la API crea/encuentra el cliente y el turno, y la UI muestra la fecha, hora y profesional. Errores:
+   - `400 "Enlace inválido o vencido"`: token mal formado, vencido o ya usado → pedir una nueva reserva.
+   - `400`: email descartable o captcha rechazado.
+   - `409`: el horario ya no está disponible; el token quedó consumido → pedir una nueva reserva.
+   - `429`: límite de reservas activas/cooldown → reintentar más tarde.
+   - `503`: no se pudo enviar el email; no quedó ninguna reserva pendiente.
 
-La gestión pública (`/mi-turno`) consulta los próximos turnos por teléfono y permite cancelar respetando `CANCELLATION_CUTOFF_HOURS`.
+La gestión pública (`/mi-turno`) consulta los próximos turnos ya confirmados por teléfono y permite cancelar respetando `CANCELLATION_CUTOFF_HOURS`.
+
+### Turnstile (opcional)
+
+Si la API tiene `TURNSTILE_SECRET_KEY` configurado, el frontend debe definir `VITE_TURNSTILE_SITE_KEY` en su `.env` para mostrar el widget de Cloudflare y enviar `captchaToken`. Si no se define, el widget no se renderiza y la API debe correr sin Turnstile.
 
 ## Panel de administración
 

@@ -1,18 +1,33 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
+import { requestBookingVerification } from '../lib/publicBooking'
 import { useData } from '../lib/useData'
 import { useToast } from '../components/ui/Toast'
 import type { AvailableSlot, Service } from '../types'
 import { Button } from '../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../components/ui/Input'
 import { Card } from '../components/ui/Feedback'
+import { PublicShell } from '../components/layout/PublicShell'
+import { Turnstile } from '../components/ui/Turnstile'
 import { formatDateLong, formatMoney, formatTime, greeting, todayISO } from '../lib/format'
 
 interface PublicEmployee {
   id: string
   name: string
 }
+
+interface PendingVerification {
+  message: string
+  email: string
+  expiresAt: string
+  startsAt: string
+  time: string
+  employee: string
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim() ?? ''
 
 export default function Booking() {
   const { toast } = useToast()
@@ -28,8 +43,11 @@ export default function Booking() {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [notes, setNotes] = useState('')
+  const [website, setWebsite] = useState('')
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [turnstileKey, setTurnstileKey] = useState(0)
   const [submitting, setSubmitting] = useState(false)
-  const [done, setDone] = useState<{ time: string; employee: string; startsAt: string } | null>(null)
+  const [pending, setPending] = useState<PendingVerification | null>(null)
 
   async function fetchSlots() {
     if (!employeeId) return toast('Elegí el profesional', 'info')
@@ -51,38 +69,47 @@ export default function Booking() {
   }
 
   async function confirm() {
-    if (selectedSlot === null || !slots) return
+    if (selectedSlot === null || !slots || !slots[selectedSlot]) return
     if (!name.trim()) return toast('Ingresá tu nombre', 'info')
     if (!phone.trim()) return toast('Ingresá tu teléfono', 'info')
+    if (!email.trim()) return toast('Ingresá tu email', 'info')
+    if (!EMAIL_PATTERN.test(email.trim())) return toast('Ingresá un email válido', 'info')
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      return toast('Completá la verificación para continuar', 'info')
+    }
+
     setSubmitting(true)
     try {
       const slot = slots[selectedSlot]
-      await api.post(
-        '/public/appointments',
-        {
-          name: name.trim(),
-          phone: phone.trim(),
-          ...(email.trim() ? { email: email.trim() } : {}),
-          employeeId,
-          startsAt: slot.start,
-          ...(notes.trim() ? { notes: notes.trim() } : {}),
-        },
-        false,
-      )
-      setDone({
+      const res = await requestBookingVerification({
+        name: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        employeeId,
+        startsAt: slot.start,
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+        ...(captchaToken ? { captchaToken } : {}),
+        ...(website ? { website } : {}),
+      })
+      setPending({
+        message: res.message,
+        email: email.trim(),
+        expiresAt: res.expiresAt,
+        startsAt: slot.start,
         time: formatTime(slot.start),
         employee: employees.data?.find((e) => e.id === employeeId)?.name ?? '',
-        startsAt: slot.start,
       })
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'No se pudo reservar el turno', 'error')
+      setCaptchaToken(null)
+      setTurnstileKey((key) => key + 1)
+      toast(err instanceof Error ? err.message : 'No se pudo solicitar la reserva', 'error')
     } finally {
       setSubmitting(false)
     }
   }
 
   function reset() {
-    setDone(null)
+    setPending(null)
     setEmployeeId('')
     setSlots(null)
     setSelectedSlot(null)
@@ -90,19 +117,29 @@ export default function Booking() {
     setPhone('')
     setEmail('')
     setNotes('')
+    setWebsite('')
+    setCaptchaToken(null)
+    setTurnstileKey((key) => key + 1)
   }
 
-  if (done) {
+  if (pending) {
     return (
-      <BookingShell>
+      <PublicShell>
         <Card className="mx-auto max-w-md p-8 text-center">
-          <h2 className="text-lg font-medium text-ink">Turno reservado</h2>
-          <p className="mt-2 text-sm text-muted">
-            Te esperamos el <span className="font-semibold text-ink">{formatDateLong(done.startsAt)}</span> a las{' '}
-            <span className="font-semibold text-brand-300">{done.time}</span>
+          <h2 className="text-lg font-medium text-ink">Revisá tu email</h2>
+          <p className="mt-2 text-sm text-muted">{pending.message}</p>
+          <p className="mt-3 text-sm text-muted">
+            Te enviamos un enlace a <span className="font-semibold text-ink">{pending.email}</span> para
+            confirmar tu turno del{' '}
+            <span className="font-semibold text-ink">{formatDateLong(pending.startsAt)}</span> a las{' '}
+            <span className="font-semibold text-brand-300">{pending.time}</span>
+            {pending.employee && <> con {pending.employee}</>}.
           </p>
-          {done.employee && <p className="mt-1 text-xs text-muted">Con {done.employee}</p>}
-          <Button onClick={reset} variant="secondary" className="mt-6">
+          <p className="mt-3 text-xs text-muted">
+            El enlace vence a las {formatTime(pending.expiresAt)}. Si no lo encontrás, revisá la carpeta de
+            spam. El turno no queda reservado hasta que confirmes desde el email.
+          </p>
+          <Button onClick={reset} variant="secondary" className="mt-6 w-full">
             Hacer otra reserva
           </Button>
           <Link
@@ -112,7 +149,7 @@ export default function Booking() {
             Gestionar mi turno
           </Link>
         </Card>
-      </BookingShell>
+      </PublicShell>
     )
   }
 
@@ -120,7 +157,7 @@ export default function Booking() {
   const formReady = Boolean(employeeId)
 
   return (
-    <BookingShell>
+    <PublicShell>
       <div className="mb-8 text-center">
         <h2 className="text-3xl font-medium text-ink">Reservá tu turno</h2>
         <p className="mt-1 text-sm text-muted">{greeting()}. Elegí el profesional y el horario.</p>
@@ -169,6 +206,16 @@ export default function Booking() {
 
         {selectedSlot !== null && slots && slots[selectedSlot] && (
           <div className="mt-6 space-y-4">
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Tu nombre" required>
                 <Input
@@ -188,13 +235,18 @@ export default function Booking() {
                 />
               </Field>
             </div>
-            <Field label="Email" hint="Opcional. Lo usamos para enviarte la confirmación del turno.">
+            <Field
+              label="Email"
+              required
+              hint="Obligatorio. Te enviamos un enlace para confirmar el turno."
+            >
               <Input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="tucorreo@ejemplo.com"
                 autoComplete="email"
+                required
               />
             </Field>
             <Field label="Notas" hint="Opcional. Contanos si necesitás algo especial (máx. 500 caracteres).">
@@ -205,9 +257,20 @@ export default function Booking() {
                 placeholder="Ej. Prefiero que me atienda Marcos"
               />
             </Field>
+            {TURNSTILE_SITE_KEY && (
+              <div className="space-y-1.5">
+                <Turnstile key={turnstileKey} siteKey={TURNSTILE_SITE_KEY} onToken={setCaptchaToken} />
+                <p className="text-center text-[11px] text-muted">
+                  Completá la verificación antes de solicitar el enlace.
+                </p>
+              </div>
+            )}
             <Button onClick={confirm} loading={submitting} className="w-full">
-              Confirmar reserva · {formatTime(slots[selectedSlot].start)} {selectedEmployee ? `· ${selectedEmployee.name}` : ''}
+              Enviar enlace de confirmación · {formatTime(slots[selectedSlot].start)} {selectedEmployee ? `· ${selectedEmployee.name}` : ''}
             </Button>
+            <p className="text-center text-[11px] text-muted">
+              Te vamos a enviar un email con un enlace de un solo uso. El turno se reserva recién cuando lo confirmás.
+            </p>
           </div>
         )}
       </Card>
@@ -224,24 +287,6 @@ export default function Booking() {
           </div>
         </div>
       )}
-    </BookingShell>
-  )
-}
-
-function BookingShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-screen bg-sheet px-4 py-10">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-8 flex items-center justify-between">
-          <Link to="/" className="font-[Petrona] text-2xl font-medium text-ink">
-            Flexio
-          </Link>
-          <Link to="/mi-turno" className="text-sm font-medium text-field hover:underline">
-            Mi turno
-          </Link>
-        </div>
-        {children}
-      </div>
-    </div>
+    </PublicShell>
   )
 }

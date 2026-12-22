@@ -68,6 +68,9 @@ export default function ManageBooking() {
           <p className="mt-1 text-sm text-muted">
             Ingresá el teléfono con el que reservaste para ver y cancelar tus turnos.
           </p>
+          <p className="mt-1 text-xs text-muted">
+            Los turnos aparecen acá una vez que confirmaste el enlace enviado por email.
+          </p>
         </div>
 
         <Card className="p-6">

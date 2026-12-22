@@ -13,6 +13,7 @@ import Cash from './pages/Cash'
 import Users from './pages/Users'
 import Reports from './pages/Reports'
 import Booking from './pages/Booking'
+import ConfirmBooking from './pages/ConfirmBooking'
 import ManageBooking from './pages/ManageBooking'
 import ChangePassword from './pages/ChangePassword'
 
@@ -24,6 +25,7 @@ export default function App() {
           <Routes>
             {/* Público */}
             <Route path="/" element={<Booking />} />
+            <Route path="/confirmar-turno" element={<ConfirmBooking />} />
             <Route path="/mi-turno" element={<ManageBooking />} />
             <Route path="/reservas" element={<Navigate to="/" replace />} />
 
