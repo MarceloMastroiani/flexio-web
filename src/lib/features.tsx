@@ -23,12 +23,13 @@ const FeaturesContext = createContext<FeaturesContextValue | null>(null)
  * El backend solo lista las features licenciadas y operativamente habilitadas.
  */
 export function FeaturesProvider({ children }: { children: ReactNode }) {
-  const { token, user } = useAuth()
+  const { token, user, loading: authLoading } = useAuth()
   const userId = user?.userId ?? null
   const [features, setFeatures] = useState<FeatureMetadata[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (authLoading) return
     if (!token || !userId) {
       setFeatures([])
       setLoading(false)
@@ -52,7 +53,7 @@ export function FeaturesProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [token, userId])
+  }, [authLoading, token, userId])
 
   const value = useMemo<FeaturesContextValue>(
     () => ({

@@ -1,8 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { api, setAccessToken, setOnUnauthorized } from './api'
+import { ApiError, api, setAccessToken, setOnUnauthorized } from './api'
 import type { AuthUser } from '../types'
 
 const TOKEN_KEY = 'flexio_token'
+
+function readStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+// Sincroniza el token antes del primer render/efectos: los efectos de los
+// componentes hijos corren antes que los de AuthProvider y no deben salir sin
+// Authorization (un 401 dispararía el logout global).
+setAccessToken(readStoredToken())
 
 interface AuthContextValue {
   user: AuthUser | null
@@ -19,9 +32,11 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 function parsePayload(token: string): AuthUser | null {
   try {
     const base64 = token.split('.')[1]
+    if (!base64) return null
     const json = atob(base64.replace(/-/g, '+').replace(/_/g, '/'))
     const payload = JSON.parse(json)
     if (!payload || typeof payload.sub !== 'string') return null
+    if (typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) return null
     return {
       userId: payload.sub,
       email: payload.email ?? '',
@@ -35,10 +50,10 @@ function parsePayload(token: string): AuthUser | null {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY))
+  const [token, setToken] = useState<string | null>(() => readStoredToken())
   const [user, setUser] = useState<AuthUser | null>(() => {
-    const t = localStorage.getItem(TOKEN_KEY)
-    return t ? parsePayload(t) : null
+    const stored = readStoredToken()
+    return stored ? parsePayload(stored) : null
   })
   const [loading, setLoading] = useState(true)
 
@@ -48,6 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY)
+    setAccessToken(null)
     setToken(null)
     setUser(null)
   }, [])
@@ -64,21 +80,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [logout])
 
   useEffect(() => {
+    let cancelled = false
+
     async function refreshProfile() {
       if (!token) {
         setLoading(false)
         return
       }
+      const cachedUser = parsePayload(token)
       try {
         const profile = await api.get<AuthUser>('/auth/profile')
-        setUser(profile)
-      } catch {
-        logout()
+        if (!cancelled) setUser(profile)
+      } catch (error) {
+        if (cancelled) return
+        const unauthorized = error instanceof ApiError && error.status === 401
+        if (unauthorized || !cachedUser) {
+          logout()
+        } else {
+          // Error transitorio de red/servidor: conservar la sesión guardada.
+          setUser(cachedUser)
+        }
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
+
     void refreshProfile()
+    return () => {
+      cancelled = true
+    }
   }, [token, logout])
 
   const login = useCallback(
