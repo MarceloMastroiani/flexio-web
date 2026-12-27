@@ -42,7 +42,8 @@ src/
     ├── Employees.tsx    # duración del turno + disponibilidad semanal
     ├── Cash.tsx         # pagos (admin)
     ├── Users.tsx        # usuarios (admin)
-    └── Reports.tsx
+    ├── Reports.tsx      # reportes (admin)
+    └── Assistant.tsx    # chat con IA (admin, feature `ai_chat`)
 ```
 
 ## Flujo de reserva pública
@@ -90,6 +91,12 @@ Si la API tiene `TURNSTILE_SECRET_KEY` configurado, el frontend debe definir `VI
 - `POST /cash/:appointmentId` acepta `amount` opcional: si se omite se usa `priceAtTime` del turno. La UI autocompleta el precio del turno cuando existe y exige monto si el turno no tiene servicio/precio.
 - El día y el cierre usan `BUSINESS_TIMEZONE` de la API.
 - El cierre (`GET /cash/payments/cash-close?date=YYYY-MM-DD`) devuelve el resumen `{ date, total, paymentsCount, byMethod, topService, paymentsWithoutService, payments }`; la UI muestra total, cobros, métodos, servicio más cobrado y pagos sin servicio.
+
+### Asistente IA (ADMIN, feature `ai_chat`)
+- La entrada **Asistente IA** aparece en el menú solo si `GET /api/features` lista `ai_chat` (requiere licencia `FEATURES_LICENSED` y `AI_CHAT_ENABLED=true` en la API).
+- El chat consume `POST /api/ai-chat/messages` por SSE con `fetch` y `Authorization: Bearer`. Muestra en streaming el texto, el estado de las tools ejecutadas y bloques de resultados (tarjetas de métricas, tablas, series y mapa de calor).
+- Soporta detener una respuesta en curso, reintentar escribiendo de nuevo, conversaciones guardadas (`GET/DELETE /api/ai-chat/conversations`), historial en mobile y modo sin persistencia (si la API responde `404 PERSISTENCE_DISABLED`).
+- Las respuestas de la IA son orientativas y pueden contener errores; el asistente es de solo lectura y no modifica turnos, clientes ni cobros.
 
 ## Notas
 

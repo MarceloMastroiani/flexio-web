@@ -1,3 +1,6 @@
+import { createSseParser } from './sse'
+import type { AiChatSseEvent } from '../types'
+
 const BASE_URL = '/api'
 
 export class ApiError extends Error {
@@ -81,6 +84,87 @@ function extractError(body: unknown): string | null {
   return null
 }
 
+async function readErrorBody(res: Response): Promise<unknown> {
+  try {
+    const text = await res.text()
+    if (!text) return null
+    try {
+      return JSON.parse(text)
+    } catch {
+      return text
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * POST que consume una respuesta SSE con el JWT actual.
+ * Los errores previos al stream (401/404/429/503/…) se convierten en ApiError.
+ */
+export async function postSse(
+  path: string,
+  data: unknown,
+  onEvent: (event: AiChatSseEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream',
+  }
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(data),
+      ...(signal ? { signal } : {}),
+    })
+  } catch (error) {
+    if (signal?.aborted) throw error
+    throw new ApiError(0, 'No se pudo conectar con el servidor')
+  }
+
+  if (res.status === 401 && onUnauthorized) onUnauthorized()
+
+  if (!res.ok) {
+    const body = await readErrorBody(res)
+    if (res.status === 429) {
+      const serverMessage = extractError(body)
+      const generic = !serverMessage || /throttl|too many requests/i.test(serverMessage)
+      throw new ApiError(
+        429,
+        generic
+          ? 'Demasiadas solicitudes. Esperá un momento e intentá de nuevo.'
+          : serverMessage,
+      )
+    }
+    throw new ApiError(res.status, extractError(body) ?? `Error ${res.status}`)
+  }
+
+  if (!res.body) {
+    throw new ApiError(0, 'El servidor no devolvió respuesta')
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  const parser = createSseParser(onEvent)
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value) parser.feed(decoder.decode(value, { stream: true }))
+    }
+    parser.feed(decoder.decode())
+    parser.flush()
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 export const api = {
   get: <T>(path: string, auth = true) => request<T>(path, { auth, method: 'GET' }),
   post: <T>(path: string, data?: unknown, auth = true) =>
@@ -88,4 +172,5 @@ export const api = {
   patch: <T>(path: string, data?: unknown, auth = true) =>
     request<T>(path, { auth, method: 'PATCH', body: data !== undefined ? JSON.stringify(data) : undefined }),
   del: <T>(path: string, auth = true) => request<T>(path, { auth, method: 'DELETE' }),
+  postSse,
 }

@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
+import { useFeatures } from '../../lib/features'
 import { usePresence } from '../../lib/usePresence'
 import { CombMark, MenuIcon, NavIcon } from './navIcons'
 import './shell.css'
 
-const NAV = [
+interface NavItem {
+  to: string
+  label: string
+  icon: string
+  admin?: boolean
+  end?: boolean
+  feature?: string
+}
+
+const NAV: NavItem[] = [
   { to: '/admin', label: 'Inicio', icon: 'home', end: true },
   { to: '/admin/turnos', label: 'Turnos', icon: 'calendar', admin: false },
   { to: '/admin/servicios', label: 'Servicios', icon: 'scissors', admin: true },
@@ -14,10 +24,12 @@ const NAV = [
   { to: '/admin/caja', label: 'Caja', icon: 'cash', admin: true },
   { to: '/admin/usuarios', label: 'Usuarios', icon: 'lock', admin: true },
   { to: '/admin/reportes', label: 'Reportes', icon: 'chart', admin: true },
+  { to: '/admin/asistente', label: 'Asistente IA', icon: 'chat', admin: true, feature: 'ai_chat' },
 ]
 
 export function Layout() {
   const { user, logout, isAdmin } = useAuth()
+  const { hasFeature } = useFeatures()
   const [open, setOpen] = useState(false)
   const menu = usePresence(open, 280)
   const location = useLocation()
@@ -31,7 +43,9 @@ export function Layout() {
 
   useEffect(() => setOpen(false), [location.pathname])
 
-  const items = NAV.filter((n) => !n.admin || isAdmin)
+  const items = NAV.filter(
+    (n) => (!n.admin || isAdmin) && (!n.feature || hasFeature(n.feature)),
+  )
   const section =
     items.find((n) => (n.end ? location.pathname === n.to : location.pathname.startsWith(n.to)))?.label ?? 'Flexio'
   const roleLabel = user?.role === 'ADMIN' ? 'Administrador' : 'Staff'

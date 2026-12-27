@@ -50,6 +50,12 @@ export function NavIcon({ name }: { name: string }) {
         </>
       )}
       {name === 'chart' && <path {...stroke} d="M5 19V10M12 19V5M19 19v-7" />}
+      {name === 'chat' && (
+        <>
+          <path {...stroke} d="M4 5.5h16v10.5H9.5L4 19.5z" />
+          <path {...stroke} d="M8 9.25h8M8 12.5h5" />
+        </>
+      )}
     </svg>
   )
 }

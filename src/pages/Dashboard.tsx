@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useData } from '../lib/useData'
 import { useAuth } from '../lib/auth'
+import { useFeatures } from '../lib/features'
 import type { Appointment, AppointmentStatus, CashCloseSummary, PagedAppointments, PaymentMethod } from '../types'
 import { formatMoney, formatTime, greeting, todayISO, formatDateLong, STATUS_LABEL, METHOD_LABEL } from '../lib/format'
 import { Badge, statusTone } from '../components/ui/Badge'
@@ -18,6 +19,7 @@ function isOpen(status: AppointmentStatus) {
 
 export default function Dashboard() {
   const { user, isAdmin } = useAuth()
+  const { hasFeature } = useFeatures()
   const today = todayISO()
   const [now, setNow] = useState(() => Date.now())
 
@@ -81,6 +83,11 @@ export default function Dashboard() {
           {!loading && dayLine && <p className="mt-3 max-w-[68ch] text-[0.95rem] text-ink">{dayLine}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
+          {isAdmin && hasFeature('ai_chat') && (
+            <Link to="/admin/asistente" className={`${linkBtn} border border-line bg-paper text-ink hover:bg-surface-2`}>
+              Asistente IA
+            </Link>
+          )}
           {isAdmin && (
             <Link to="/admin/turnos?nuevo=1" className={`${linkBtn} bg-field text-sheet hover:bg-brand-500`}>
               Nuevo turno
